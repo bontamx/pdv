@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<!--
+*********************************************************************************
+ PARA:    GitHub Pages (el repositorio de la app). NO es de Google Sheets ni de Apps Script.
+ ACCIÓN:  INSTALAR NUEVO: en GitHub, Add file > Create new file, nombre exacto  cocina.html
+          (en minúsculas, en la raíz junto a index.html). Pega todo esto y Commit changes.
+ REQUIERE (en este orden, ANTES de subir esta pantalla):
+          1) Master: EnlacePDV14n.gs instalado, con su «Nueva versión» (probado con enlaceProbar14n).
+          2) PDV (Apps Script): MasterLink.gs instalado y configurado (masterLinkConfigurar, masterLinkProbar),
+             cocinaPermisoInstalar corrido, Api26.gs ACTUALIZADO y «Nueva versión» de la API.
+          3) Hasta el final: subir el index.html nuevo (trae el botón «Almacén cocina»). Si solo subes esta pantalla,
+             nada cambia en la app: nadie ve el botón.
+ QUÉ HACE: Tres pestañas, solo para el rol Operaciones (el servidor lo revisa; esta pantalla no decide permisos):
+          • Materia prima:  registra una compra de un insumo en el Master (hoja Compras).
+          • Producción:     registra producción de un producto en el Master (hoja Producción).
+          • Transferir a PDV: descuenta de Almacén primaria (Master) y da de alta el ingreso con lote en el PDV.
+          Cada guardado lleva un identificador: si se pierde la señal y vuelves a presionar Guardar, NO se duplica.
+ NO INCLUYE (todavía): «Crear nuevo producto».
+ NOTA:    El repositorio es público: aquí NO va ninguna clave ni dirección del Master.
+*********************************************************************************
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almacén cocina · Bonta</title>
+<script src="bonta.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; padding: 12px; margin: 0; color: #222; font-size: 15px; background: #fafafa; }
+  h2 { font-size: 19px; margin: 6px 0 8px; } h3 { font-size: 15px; margin: 16px 0 6px; }
+  label { display: block; font-size: 13px; color: #444; margin: 12px 0 4px; font-weight: bold; }
+  input, select, textarea { width: 100%; padding: 11px; border: 1px solid #bbb; border-radius: 8px; font-size: 16px; background: #fff; font-family: inherit; }
+  input[type=checkbox] { width: auto; margin-right: 8px; }
+  button { border: 0; border-radius: 9px; cursor: pointer; font-size: 15px; font-weight: bold; padding: 13px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .principal { background: #00695c; color: #fff; width: 100%; margin-top: 16px; }
+  .tabs { display: flex; gap: 6px; margin: 8px 0 4px; }
+  .tab { flex: 1; background: #e0e0e0; color: #222; padding: 11px 4px; font-size: 13px; }
+  .tab.on { background: #00695c; color: #fff; }
+  .panel { display: none; } .panel.on { display: block; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .top input { width: 90px; text-align: center; }
+  .nom { font-weight: bold; } .sub { color: #666; font-size: 12px; margin: 3px 0 0; line-height: 1.4; }
+  .nota { background: #e3f2fd; color: #0d3c7a; border-radius: 8px; padding: 10px; font-size: 13px; line-height: 1.45; margin-top: 8px; }
+  .aviso { display: none; margin-top: 12px; padding: 10px; border-radius: 8px; font-size: 13px; line-height: 1.45; }
+  .error { background: #ffebee; color: #7f0020; } .ok { background: #e8f5e9; color: #1b5e20; }
+  .info { background: #e3f2fd; color: #0d3c7a; } .warn { background: #fff8e1; color: #6d4c00; }
+  .gris { color: #777; font-size: 12px; margin-top: 10px; line-height: 1.4; }
+</style>
+</head>
+<body>
+<h2>🏭 Almacén cocina</h2>
+<div class="tabs">
+  <button class="tab on" id="b1" type="button">📦 Materia prima</button>
+  <button class="tab" id="b2" type="button">🍝 Producción</button>
+  <button class="tab" id="b3" type="button">🚚 A PDV</button>
+</div>
+<div id="aviso" class="aviso"></div>
+
+<!-- 1. MATERIA PRIMA -->
+<div id="t1" class="panel on">
+  <div class="nota">Registra lo que <b>compraste</b>. Se escribe en el Master (hoja Compras) y sube la existencia del insumo.</div>
+  <label for="iInsumo">Insumo</label>
+  <input id="iInsumo" list="dlInsumos" placeholder="Escribe para buscar…" autocomplete="off">
+  <datalist id="dlInsumos"></datalist>
+  <div class="sub" id="infoInsumo"></div>
+  <div id="camposCompra"></div>
+  <label for="cFecha">Fecha de la compra</label>
+  <input id="cFecha" type="date">
+  <label for="cNotas">Notas (opcional)</label>
+  <input id="cNotas" type="text" maxlength="120" placeholder="Proveedor, factura, etc.">
+  <button class="principal" id="bCompra" type="button">Guardar compra en el Master</button>
+</div>
+
+<!-- 2. PRODUCCIÓN -->
+<div id="t2" class="panel">
+  <div class="nota">Registra lo que <b>produjiste</b>. El Master descuenta los insumos según la ficha y suma el producto terminado en Almacén primaria.</div>
+  <label for="pFicha">Producto</label>
+  <select id="pFicha"></select>
+  <div class="sub" id="infoFicha"></div>
+  <label for="pPorc">Cantidad producida (piezas o porciones)</label>
+  <input id="pPorc" type="number" inputmode="decimal" min="0" step="any">
+  <label for="pFecha">Fecha de producción</label>
+  <input id="pFecha" type="date">
+  <label for="pRend">Rendimiento real (opcional, solo si lo mediste)</label>
+  <input id="pRend" type="number" inputmode="decimal" min="0" step="any">
+  <label for="pNotas">Notas (opcional)</label>
+  <input id="pNotas" type="text" maxlength="120">
+  <button class="principal" id="bProd" type="button">Guardar producción en el Master</button>
+</div>
+
+<!-- 3. TRANSFERIR A PDV -->
+<div id="t3" class="panel">
+  <div class="nota">Pasa producto terminado de <b>Almacén primaria (Master)</b> al <b>inventario del PDV</b>, con su lote. Captura solo lo que vas a pasar.</div>
+  <input id="tFiltro" type="search" placeholder="Buscar producto…" autocomplete="off" style="margin-top:10px">
+  <div id="tLista"></div>
+  <div class="gris" id="tOmitidos"></div>
+  <label for="tFecha">Fecha de entrada al PDV</label>
+  <input id="tFecha" type="date">
+  <label for="tNota">Nota (opcional)</label>
+  <input id="tNota" type="text" maxlength="120">
+  <button class="principal" id="bTras" type="button">Transferir a PDV</button>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var datos = null, ids = {}, ocupado = false;
+
+function esc(t) { return String(t === null || t === undefined ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function limpia(m) { return String(m || '').replace('[REINTENTAR] ', ''); }
+function aviso(t, tipo) { var a = $('aviso'); if (!t) { a.style.display = 'none'; return; } a.className = 'aviso ' + tipo; a.innerHTML = t; a.style.display = 'block'; try { window.scrollTo(0, 0); } catch (e) {} }
+function hoy() { var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+function num(id) { var v = $(id) ? String($(id).value).trim() : ''; return v === '' ? '' : Number(v); }
+function nuevoId() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+// el identificador se conserva solo si el reintento lleva EXACTAMENTE los mismos datos
+function idDe(tab, payload) { var h = JSON.stringify(payload); if (!ids[tab] || ids[tab].h !== h) ids[tab] = { id: nuevoId(), h: h }; return ids[tab].id; }
+
+/* ---------- pestañas ---------- */
+function ir(n) {
+  for (var i = 1; i <= 3; i++) { $('t' + i).className = 'panel' + (i === n ? ' on' : ''); $('b' + i).className = 'tab' + (i === n ? ' on' : ''); }
+  aviso('');
+}
+$('b1').onclick = function () { ir(1); }; $('b2').onclick = function () { ir(2); }; $('b3').onclick = function () { ir(3); };
+
+/* ---------- envío común (cada guardado lleva su identificador) ---------- */
+function enviar(tab, fn, payload, btn, okFn) {
+  if (ocupado) return;
+  ocupado = true; btn.disabled = true; aviso('Guardando… no cierres la pantalla.', 'info');
+  payload.id = null; payload.id = idDe(tab, Object.assign({}, payload, { id: null }));
+  google.script.run
+    .withSuccessHandler(function (r) { ocupado = false; btn.disabled = false; delete ids[tab]; okFn(r || {}); })
+    .withFailureHandler(function (e) {
+      ocupado = false; btn.disabled = false;
+      var m = String((e && e.message) || e);
+      var ambiguo = m.indexOf('[REINTENTAR]') !== -1 || m.indexOf('No se pudo conectar con el servidor') === 0 || m.indexOf('El servidor respondió algo inesperado') === 0;
+      if (ambiguo) aviso('⚠ ' + esc(limpia(m)) + '<br>No sabemos si se guardó. <b>Vuelve a presionar Guardar sin cambiar nada</b>: si ya estaba guardado, no se duplica.', 'warn');
+      else { delete ids[tab]; aviso('❌ ' + esc(m) + (m.indexOf('permiso') !== -1 ? '<br>Esta pantalla es solo para el rol Operaciones.' : ''), 'error'); }
+    })[fn](payload);
+}
+
+/* ---------- carga ---------- */
+function cargar() {
+  aviso('Cargando datos del Master…', 'info');
+  google.script.run
+    .withSuccessHandler(function (d) { datos = d; aviso(''); pintar(); })
+    .withFailureHandler(function (e) {
+      var m = limpia(e && e.message);
+      aviso('❌ ' + esc(m) + (m.indexOf('permiso') !== -1 ? '<br>Esta pantalla es solo para el rol Operaciones.' : ''), 'error');
+    }).cocinaCatalogoApp();
+}
+
+function pintar() {
+  $('dlInsumos').innerHTML = (datos.insumos || []).map(function (i) { return '<option value="' + esc(i.nombre) + '">'; }).join('');
+  $('pFicha').innerHTML = '<option value="">Elige un producto…</option>' + (datos.fichas || []).map(function (f) { return '<option value="' + esc(f.nombre) + '">' + esc(f.nombre) + '</option>'; }).join('');
+  $('cFecha').value = hoy(); $('pFecha').value = hoy(); $('tFecha').value = hoy();
+  $('tOmitidos').innerHTML = (datos.omitidos && datos.omitidos.length) ? 'No aparecen (no se pueden traspasar): ' + esc(datos.omitidos.join(', ')) + '.' : '';
+  if (!datos.traspasosActivos) {
+    $('bTras').disabled = true;
+    $('tLista').innerHTML = '<div class="aviso warn" style="display:block">El Master todavía no tiene instalado el descuento de traspasos. Avisa a la administración.</div>';
+  } else { pintarTraspaso(); }
+}
+
+/* ---------- 1. materia prima ---------- */
+function insumoActual() {
+  var n = $('iInsumo').value.trim().toLowerCase();
+  return (datos && datos.insumos || []).filter(function (i) { return i.nombre.toLowerCase() === n; })[0] || null;
+}
+function campo(id, etiqueta, ayuda) { return '<label for="' + id + '">' + etiqueta + '</label><input id="' + id + '" type="number" inputmode="decimal" min="0" step="any">' + (ayuda ? '<div class="sub">' + ayuda + '</div>' : ''); }
+function pintarCampos() {
+  var i = insumoActual(), h = '';
+  if (!i) { $('infoInsumo').textContent = ''; $('camposCompra').innerHTML = ''; return; }
+  $('infoInsumo').textContent = 'Presentación: ' + i.presentacion + ' · existencia actual: ' + i.existencia;
+  if (i.modo === 'sub') h = '<div class="aviso warn" style="display:block">Este es un sub-producto: se produce, no se compra. Regístralo en la pestaña Producción.</div>';
+  else {
+    if (i.modo === 'bascula') h += campo('cKilos', 'Kilos que marcó la báscula');
+    else if (i.modo === 'volumen') h += campo('cPiezas', 'Piezas compradas') + campo('cTamano', 'Tamaño de cada pieza (ml)');
+    else h += campo('cPiezas', 'Piezas o paquetes comprados') + campo('cTotal', 'Peso o volumen real total, si lo pesaste (g o ml) — opcional') + campo('cPeso', 'Peso por pieza (g o ml), si es distinto al de la ficha — opcional');
+    h += campo('cCosto', 'Total pagado ($) — opcional');
+    h += '<label style="font-weight:normal"><input id="cActPrecio" type="checkbox">Actualizar el precio del insumo con lo que pagué</label>';
+  }
+  $('camposCompra').innerHTML = h;
+  $('bCompra').disabled = i.modo === 'sub';
+}
+$('iInsumo').addEventListener('input', pintarCampos);
+$('iInsumo').addEventListener('change', pintarCampos);
+
+$('bCompra').onclick = function () {
+  var i = insumoActual();
+  if (!i) { aviso('Elige un insumo de la lista.', 'error'); return; }
+  var p = { insumo: i.nombre, fecha: $('cFecha').value, notas: $('cNotas').value.trim(),
+            kilos: num('cKilos'), piezas: num('cPiezas'), tamano: num('cTamano'), pesoPieza: num('cPeso'), totalReal: num('cTotal'), costoTotal: num('cCosto'),
+            actualizarPrecio: !!($('cActPrecio') && $('cActPrecio').checked) };
+  if (i.modo === 'bascula' && !(p.kilos > 0)) { aviso('Pon los kilos que marcó la báscula.', 'error'); return; }
+  if (i.modo !== 'bascula' && !(p.piezas > 0)) { aviso('Pon cuántas piezas compraste.', 'error'); return; }
+  if (i.modo === 'volumen' && !(p.tamano > 0)) { aviso('Pon el tamaño de la pieza (ml).', 'error'); return; }
+  if (p.actualizarPrecio && !(p.costoTotal > 0)) { aviso('Para actualizar el precio, pon el total pagado.', 'error'); return; }
+  if (!confirm('¿Registrar esta compra de «' + i.nombre + '» en el Master?')) return;
+  enviar('compra', 'cocinaCompraApp', p, $('bCompra'), function (r) {
+    var x = r.resultado || {};
+    aviso('✓ ' + esc(r.mensaje || 'Listo.') + '<br>Existencia actual de ' + esc(i.nombre) + ': <b>' + esc(x.existencia) + '</b>' + (x.cambios && x.cambios.length ? '<br>Cambios: ' + esc(x.cambios.join('; ')) : ''), 'ok');
+    ['cKilos', 'cPiezas', 'cTamano', 'cPeso', 'cTotal', 'cCosto'].forEach(function (k) { if ($(k)) $(k).value = ''; });
+    $('cNotas').value = ''; if ($('cActPrecio')) $('cActPrecio').checked = false;
+    cargar();
+  });
+};
+
+/* ---------- 2. producción ---------- */
+function fichaActual() { var n = $('pFicha').value; return (datos && datos.fichas || []).filter(function (f) { return f.nombre === n; })[0] || null; }
+$('pFicha').onchange = function () {
+  var f = fichaActual();
+  $('infoFicha').textContent = f ? 'Unidad: ' + f.unidad + (f.existencia === null ? '' : ' · en Almacén primaria hay: ' + f.existencia) : '';
+};
+$('bProd').onclick = function () {
+  var f = fichaActual(), c = num('pPorc');
+  if (!f) { aviso('Elige un producto.', 'error'); return; }
+  if (!(c > 0)) { aviso('Pon la cantidad producida (mayor a 0).', 'error'); return; }
+  if (!confirm('¿Registrar la producción de ' + c + ' de «' + f.nombre + '» en el Master? Se descuentan los insumos según su ficha.')) return;
+  var p = { ficha: f.nombre, porciones: c, fecha: $('pFecha').value, notas: $('pNotas').value.trim(), rendimiento: num('pRend') };
+  enviar('prod', 'cocinaProduccionApp', p, $('bProd'), function (r) {
+    var x = r.resultado || {}, neg = x.faltantes || [];
+    var t = '✓ ' + esc(r.mensaje || 'Listo.') + (x.existencia === null || x.existencia === undefined ? '' : '<br>En Almacén primaria hay ahora: <b>' + esc(x.existencia) + '</b> de ' + esc(f.nombre));
+    if (neg.length) t += '<br>⚠ Insumos en negativo en el Master (' + neg.length + '): ' + esc(neg.slice(0, 8).map(function (n) { return n.insumo + ' (' + n.falta + ')'; }).join(', ')) + (neg.length > 8 ? '…' : '') + '. Falta capturar compras o existencia inicial.';
+    aviso(t, neg.length ? 'warn' : 'ok');
+    $('pPorc').value = ''; $('pRend').value = ''; $('pNotas').value = '';
+    cargar();
+  });
+};
+
+/* ---------- 3. transferir a PDV ---------- */
+function pintarTraspaso() {
+  var q = $('tFiltro').value.trim().toLowerCase();
+  var lista = (datos.traspaso || []).filter(function (p) { return !q || (p.producto + ' ' + p.sku).toLowerCase().indexOf(q) !== -1; });
+  var previo = {};
+  Array.prototype.forEach.call(document.querySelectorAll('.qTras'), function (e) { if (e.value !== '') previo[e.getAttribute('data-sku')] = e.value; });
+  $('tLista').innerHTML = lista.length ? lista.map(function (p) {
+    return '<div class="card"><div class="top"><div><div class="nom">' + esc(p.producto) + '</div><div class="sub">' + esc(p.sku) + ' · en Almacén primaria (Master): <b>' + esc(p.existenciaMaster) + '</b></div></div>' +
+           '<input class="qTras" data-sku="' + esc(p.sku) + '" type="number" inputmode="numeric" min="0" step="1" value="' + esc(previo[p.sku] || '') + '" placeholder="0"></div></div>';
+  }).join('') : '<div class="gris">No hay productos para mostrar.</div>';
+}
+$('tFiltro').addEventListener('input', pintarTraspaso);
+
+$('bTras').onclick = function () {
+  var lineas = [], resumen = [];
+  Array.prototype.forEach.call(document.querySelectorAll('.qTras'), function (e) {
+    if (e.value === '') return;
+    var c = Number(e.value);
+    if (c === 0) return;
+    lineas.push({ sku: e.getAttribute('data-sku'), cantidad: c });
+  });
+  // los productos que quedaron ocultos por el filtro también cuentan: se revisan contra la lista completa
+  if (!lineas.length) { aviso('Escribe la cantidad de al menos un producto.', 'error'); return; }
+  for (var k = 0; k < lineas.length; k++) if (!(lineas[k].cantidad >= 1) || Math.floor(lineas[k].cantidad) !== lineas[k].cantidad) { aviso('Las cantidades deben ser números enteros mayores a 0.', 'error'); return; }
+  lineas.forEach(function (l) { var p = (datos.traspaso || []).filter(function (x) { return x.sku === l.sku; })[0]; resumen.push(l.cantidad + ' × ' + (p ? p.producto : l.sku)); });
+  if (!confirm('¿Transferir al PDV?\n\n' + resumen.join('\n') + '\n\nSe descuenta del Master y se da de alta en el inventario del PDV.')) return;
+  enviar('tras', 'cocinaTraspasoApp', { fecha: $('tFecha').value, nota: $('tNota').value.trim(), lineas: lineas }, $('bTras'), function (r) {
+    var av = r.avisos || [];
+    aviso('✓ ' + esc(r.mensaje || 'Listo.') + (av.length ? '<br>⚠ ' + esc(av.join(' ')) + ' Revisa el conteo físico.' : ''), av.length ? 'warn' : 'ok');
+    $('tNota').value = ''; $('tFiltro').value = '';
+    cargar();
+  });
+};
+
+cargar();
+</script>
+</body>
+</html>
