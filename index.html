@@ -3,12 +3,14 @@
 *********************************************************************************
  PARA:    GitHub Pages (el repositorio de la app). NO es de Google Sheets ni de Apps Script.
  ACCIÓN:  ACTUALIZAR: en GitHub abre index.html > lápiz > borra todo > pega esto > Commit changes.
+          Súbelo HASTA EL FINAL, cuando cocina.html ya esté en el repositorio y el PDV/Master estén listos.
  PASOS:   1) Tu dirección de la API (API_URL) ya viene puesta en este archivo. Si algún día cambia, edítala en la línea
              var API_URL = '...';   (la que termina en /exec).
           2) Espera 1 o 2 minutos a que GitHub Pages publique y vuelve a abrir la app.
- QUÉ CAMBIA: Agrega el botón «📣 Marketing» al menú (para quien tenga el módulo Marketing nivel 1 o más). Conserva el resumen de
-             ventas y cobros pendientes de la pantalla de inicio.
- REQUIERE: marketing.html subido al repositorio; Marketing.gs e Inicio.gs instalados y el Api.gs de hoy con «Nueva versión».
+ QUÉ CAMBIA: Agrega el botón «🏭 Almacén cocina» al menú (solo lo ve quien tenga ese módulo en nivel 2 o más: Operaciones).
+             Todo lo demás es idéntico al index.html que hay hoy en GitHub.
+ REQUIERE: cocina.html subido al repositorio; MasterLink.gs y Api26.gs (nueva versión) en el PDV; EnlacePDV14n.gs en el Master;
+           la fila «Almacén cocina» en «Roles y permisos».
 *********************************************************************************
 -->
 <html lang="es">
@@ -167,7 +169,7 @@ function irAInicio() {
     a.textContent = m; b.textContent = estado.permisos[m]; tr.appendChild(a); tr.appendChild(b); t.appendChild(tr);
   });
   var m = $('iMenu'); m.innerHTML = '';
-  [['venta.html', '🧾 Nueva venta', 'Ventas', 2, '#1976d2'], ['pedidos.html', '📋 Pedidos por entregar', 'Pedidos', 1, '#2e7d32'], ['cancelar.html', '❌ Cancelar pedido o producto', 'Cancelaciones', 3, '#b00020'], ['conteo.html', '📦 Conteo físico', 'Inventario', 2, '#6a1b9a'], ['conteo.html?modo=ajuste', '🛠️ Ajuste de inventario', 'Inventario', 4, '#b26a00'], ['marketing.html', '📣 Marketing', 'Marketing', 1, '#c2185b'], ['usuarios.html', '👥 Usuarios y permisos', 'Usuarios y permisos', 4, '#555555']].forEach(function (x) {
+  [['venta.html', '🧾 Nueva venta', 'Ventas', 2, '#1976d2'], ['pedidos.html', '📋 Pedidos por entregar', 'Pedidos', 1, '#2e7d32'], ['cancelar.html', '❌ Cancelar pedido o producto', 'Cancelaciones', 3, '#b00020'], ['conteo.html', '📦 Conteo físico', 'Inventario', 2, '#6a1b9a'], ['conteo.html?modo=ajuste', '🛠️ Ajuste de inventario', 'Inventario', 4, '#b26a00'], ['marketing.html', '📣 Marketing', 'Marketing', 1, '#c2185b'], ['cocina.html', '🏭 Almacén cocina', 'Almacén cocina', 2, '#00695c'], ['usuarios.html', '👥 Usuarios y permisos', 'Usuarios y permisos', 4, '#555555']].forEach(function (x) {
     if ((estado.permisos[x[2]] || 0) < x[3]) return;
     var a = document.createElement('a'); a.href = x[0]; a.textContent = x[1];
     a.style.cssText = 'display:block;background:' + x[4] + ';color:#fff;text-decoration:none;border-radius:12px;padding:18px 14px;margin-top:12px;font-size:18px;font-weight:bold;text-align:center';
