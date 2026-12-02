@@ -10,12 +10,13 @@
              cocinaPermisoInstalar corrido, Api26.gs ACTUALIZADO y «Nueva versión» de la API.
           3) Hasta el final: subir el index.html nuevo (trae el botón «Almacén cocina»). Si solo subes esta pantalla,
              nada cambia en la app: nadie ve el botón.
- QUÉ HACE: Tres pestañas, solo para el rol Operaciones (el servidor lo revisa; esta pantalla no decide permisos):
+ QUÉ HACE: Cuatro pestañas, solo para el rol Operaciones (el servidor lo revisa; esta pantalla no decide permisos):
           • Materia prima:  registra una compra de un insumo en el Master (hoja Compras).
           • Producción:     registra producción de un producto en el Master (hoja Producción).
           • Transferir a PDV: descuenta de Almacén primaria (Master) y da de alta el ingreso con lote en el PDV.
+          • Insumo nuevo:   da de alta un insumo (ingrediente) en el Almacén del Master, con su primera compra si la pones.
           Cada guardado lleva un identificador: si se pierde la señal y vuelves a presionar Guardar, NO se duplica.
- NO INCLUYE (todavía): «Crear nuevo producto».
+ NO INCLUYE (todavía): crear un producto nuevo para vender (con ficha); eso no es esta pestaña.
  NOTA:    El repositorio es público: aquí NO va ninguna clave ni dirección del Master.
 *********************************************************************************
 -->
@@ -56,6 +57,7 @@
   <button class="tab on" id="b1" type="button">📦 Materia prima</button>
   <button class="tab" id="b2" type="button">🍝 Producción</button>
   <button class="tab" id="b3" type="button">🚚 A PDV</button>
+  <button class="tab" id="b4" type="button">➕ Insumo</button>
 </div>
 <div id="aviso" class="aviso"></div>
 
@@ -104,6 +106,36 @@
   <button class="principal" id="bTras" type="button">Transferir a PDV</button>
 </div>
 
+<!-- 4. INSUMO NUEVO -->
+<div id="t4" class="panel">
+  <div class="nota">Da de alta un <b>ingrediente que no existe</b> en el Almacén del Master. Revisa bien el nombre: se guarda en minúsculas y no se puede editar desde aquí.</div>
+  <label for="nNombre">Nombre del insumo</label>
+  <input id="nNombre" type="text" maxlength="80" autocomplete="off">
+  <div class="sub" id="nAviso"></div>
+  <label for="nCat">Categoría</label>
+  <input id="nCat" list="dlCat" autocomplete="off"><datalist id="dlCat"></datalist>
+  <label for="nProv">Proveedor</label>
+  <input id="nProv" list="dlProv" autocomplete="off"><datalist id="dlProv"></datalist>
+  <label for="nPres">Presentación de compra</label>
+  <select id="nPres"></select>
+  <label for="nCant">Cantidad por presentación (en g o ml)</label>
+  <input id="nCant" type="number" inputmode="decimal" min="0" step="any">
+  <div class="sub">Si la presentación es 1 Kg, pon 1000. Si es un litro, 1000.</div>
+  <label for="nCosto">Costo de la presentación ($)</label>
+  <input id="nCosto" type="number" inputmode="decimal" min="0" step="any">
+  <label for="nMerma">Merma (%) — opcional</label>
+  <input id="nMerma" type="number" inputmode="decimal" min="0" max="99" step="any">
+  <label for="nMin">Existencia mínima — opcional</label>
+  <input id="nMin" type="number" inputmode="decimal" min="0" step="any">
+  <label for="nPz">Primera compra: cuántas presentaciones compraste — opcional</label>
+  <input id="nPz" type="number" inputmode="decimal" min="0" step="any">
+  <label for="nFecha">Fecha (solo si registras la primera compra)</label>
+  <input id="nFecha" type="date">
+  <label for="nNotas">Notas (opcional)</label>
+  <input id="nNotas" type="text" maxlength="120">
+  <button class="principal" id="bIns" type="button">Crear insumo en el Master</button>
+</div>
+
 <script>
 var $ = function (id) { return document.getElementById(id); };
 var datos = null, ids = {}, ocupado = false;
@@ -119,10 +151,10 @@ function idDe(tab, payload) { var h = JSON.stringify(payload); if (!ids[tab] || 
 
 /* ---------- pestañas ---------- */
 function ir(n) {
-  for (var i = 1; i <= 3; i++) { $('t' + i).className = 'panel' + (i === n ? ' on' : ''); $('b' + i).className = 'tab' + (i === n ? ' on' : ''); }
+  for (var i = 1; i <= 4; i++) { $('t' + i).className = 'panel' + (i === n ? ' on' : ''); $('b' + i).className = 'tab' + (i === n ? ' on' : ''); }
   aviso('');
 }
-$('b1').onclick = function () { ir(1); }; $('b2').onclick = function () { ir(2); }; $('b3').onclick = function () { ir(3); };
+$('b1').onclick = function () { ir(1); }; $('b2').onclick = function () { ir(2); }; $('b3').onclick = function () { ir(3); }; $('b4').onclick = function () { ir(4); };
 
 /* ---------- envío común (cada guardado lleva su identificador) ---------- */
 function enviar(tab, fn, payload, btn, okFn) {
@@ -154,7 +186,10 @@ function cargar() {
 function pintar() {
   $('dlInsumos').innerHTML = (datos.insumos || []).map(function (i) { return '<option value="' + esc(i.nombre) + '">'; }).join('');
   $('pFicha').innerHTML = '<option value="">Elige un producto…</option>' + (datos.fichas || []).map(function (f) { return '<option value="' + esc(f.nombre) + '">' + esc(f.nombre) + '</option>'; }).join('');
-  $('cFecha').value = hoy(); $('pFecha').value = hoy(); $('tFecha').value = hoy();
+  $('dlCat').innerHTML = (datos.categorias || []).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+  $('dlProv').innerHTML = (datos.proveedores || []).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+  $('nPres').innerHTML = '<option value="">Elige…</option>' + (datos.presentaciones || []).map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
+  $('cFecha').value = hoy(); $('pFecha').value = hoy(); $('tFecha').value = hoy(); $('nFecha').value = hoy();
   $('tOmitidos').innerHTML = (datos.omitidos && datos.omitidos.length) ? 'No aparecen (no se pueden traspasar): ' + esc(datos.omitidos.join(', ')) + '.' : '';
   if (!datos.traspasosActivos) {
     $('bTras').disabled = true;
@@ -258,6 +293,36 @@ $('bTras').onclick = function () {
     var av = r.avisos || [];
     aviso('✓ ' + esc(r.mensaje || 'Listo.') + (av.length ? '<br>⚠ ' + esc(av.join(' ')) + ' Revisa el conteo físico.' : ''), av.length ? 'warn' : 'ok');
     $('tNota').value = ''; $('tFiltro').value = '';
+    cargar();
+  });
+};
+
+/* ---------- 4. insumo nuevo ---------- */
+$('nNombre').addEventListener('input', function () {
+  var n = $('nNombre').value.trim().toLowerCase();
+  var ya = (datos && datos.insumos || []).filter(function (i) { return i.nombre.toLowerCase() === n; })[0];
+  $('nAviso').textContent = ya ? '⚠ Ya existe un insumo con ese nombre: usa la pestaña Materia prima.' : '';
+});
+$('bIns').onclick = function () {
+  var nombre = $('nNombre').value.trim(), cat = $('nCat').value.trim(), prov = $('nProv').value.trim(), pres = $('nPres').value;
+  var cant = num('nCant'), costo = num('nCosto'), merma = num('nMerma'), min = num('nMin'), pz = num('nPz');
+  var ya = (datos && datos.insumos || []).filter(function (i) { return i.nombre.toLowerCase() === nombre.toLowerCase(); })[0];
+  if (!nombre) { aviso('Escribe el nombre del insumo.', 'error'); return; }
+  if (ya) { aviso('Ya existe un insumo con ese nombre. Usa la pestaña Materia prima.', 'error'); return; }
+  if (!cat) { aviso('Falta la categoría.', 'error'); return; }
+  if (!prov) { aviso('Falta el proveedor.', 'error'); return; }
+  if (!pres) { aviso('Elige la presentación de compra.', 'error'); return; }
+  if (!(cant > 0)) { aviso('Pon la cantidad por presentación (mayor a 0, en g o ml).', 'error'); return; }
+  if (costo === '' || !(costo >= 0)) { aviso('Pon el costo de la presentación.', 'error'); return; }
+  if (merma !== '' && !(merma >= 0 && merma < 100)) { aviso('La merma debe estar entre 0 y 99.', 'error'); return; }
+  if (!confirm('¿Crear el insumo «' + nombre.toLowerCase() + '» en el Almacén del Master?' + (pz > 0 ? '\nTambién se registra su primera compra de ' + pz + ' presentación(es).' : ''))) return;
+  var p = { nombre: nombre, categoria: cat, proveedor: prov, presentacion: pres, cantidad: cant, costo: costo, merma: merma, minimo: min, presentaciones: pz,
+            fecha: $('nFecha').value, notas: $('nNotas').value.trim() };
+  enviar('insumo', 'cocinaInsumoNuevoApp', p, $('bIns'), function (r) {
+    var x = r.resultado || {};
+    aviso('✓ ' + esc(r.mensaje || 'Listo.') + '<br>Costo por unidad: <b>' + esc(x.costoUnidad) + '</b> · existencia: <b>' + esc(x.existencia) + '</b>', 'ok');
+    ['nNombre', 'nCat', 'nProv', 'nCant', 'nCosto', 'nMerma', 'nMin', 'nPz', 'nNotas'].forEach(function (k) { $(k).value = ''; });
+    $('nPres').value = ''; $('nAviso').textContent = '';
     cargar();
   });
 };
