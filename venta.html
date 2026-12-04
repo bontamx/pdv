@@ -1,10 +1,18 @@
 <!DOCTYPE html>
 <!--
 *********************************************************************************
- PARA:    GitHub Pages (el repositorio de la app). NO es de Google Sheets ni de Apps Script.
+ PARA:    GitHub Pages (el repositorio de la app, bontamx/pdv). NO es de Google Sheets ni de Apps Script.
  ACCIÓN:  ACTUALIZAR  venta.html : en GitHub ábrelo > lápiz > borra todo > pega esto > Commit changes.
- REQUIERE: En el Apps Script del PDV: Envios.gs instalado (y corrida prepararZonasEnvio), Api26 actualizado con
-          el Api.gs de hoy, y «Nueva versión» de la implementación de la API. bonta.js ya debe estar en GitHub.
+ PASOS:   1) ANTES, en el Apps Script del PDV: Borradores.gs instalado y el API.gs nuevo pegado, con «Nueva versión» de «PDV 2.12».
+             Sin eso, los borradores y las existencias marcarán «Acción no permitida».
+          2) Respaldo: copia el venta.html actual a un archivo de texto en tu computadora.
+          3) Pega este archivo completo y Commit changes. Espera 1 o 2 minutos y abre la pantalla con recarga forzada.
+ REQUIERE: Envios.gs instalado (y corrida prepararZonasEnvio), y bonta.js ya en GitHub.
+ CAMBIO (borradores): «Guardar como borrador» (solo pide el teléfono de 10 dígitos), lista «Borradores», abrir y editar uno (quitar o poner
+          productos, cambiar datos) y guardarlo otra vez. Al cobrar la venta se cierra el borrador. Un borrador NO escribe en Movimientos
+          ni aparta piezas. La «Promo hermanos» no se guarda en el borrador: hay que volver a encenderla.
+ CAMBIO (existencias): al elegir un producto se ve cuántas hay en el PDV (se refresca cada 30 s) y avisa si pides más de lo que hay; no bloquea.
+ CAMBIO (ingresos): los ingresos al punto de venta solo los acepta el servidor para Operaciones.
  CAMBIO (nombre y apellido): el nombre del cliente son dos campos, «Nombre(s)» y «Apellido(s)». Va junto con Código.gs, NombresPDV.gs, Clientes.gs,
           ApiWeb.gs y Api.gs nuevos (y haber corrido una vez el menú 🍝 BONTA > Separar nombre y apellido). Con clientes aún sin separar sigue funcionando.
  QUÉ CAMBIA: Igual que Formulario.html: el envío se calcula solo por C.P. con la promoción (2 pastas o más:
@@ -26,6 +34,7 @@
   textarea { min-height: 48px; resize: vertical; }
   input[readonly] { background: #f3f3f3; }
   button { width: 100%; padding: 10px; border: 0; border-radius: 6px; cursor: pointer; font-size: 13px; margin-top: 8px; }
+  button:disabled { opacity: .5; cursor: default; }
   .agregar { background: #1976d2; color: #fff; font-weight: bold; }
   .guardar { background: #222; color: #fff; font-weight: bold; font-size: 15px; margin-top: 14px; padding: 12px; }
   .sec { background: #eee; color: #222; }
@@ -51,11 +60,21 @@
   .b3 { display: flex; gap: 6px; } .b3 button { flex: 1; font-weight: bold; margin-top: 4px; }
   .etq { border: 1px dashed #555; border-radius: 6px; padding: 8px; margin-top: 8px; background: #fff; }
   .lote { font-family: monospace; font-size: 18px; font-weight: bold; letter-spacing: .5px; }
+  details { margin-top: 6px; font-size: 12px; } details summary { cursor: pointer; color: #1976d2; } #listaExist div { padding: 2px 0; border-bottom: 1px solid #f0f0f0; }
   @media print { body * { visibility: hidden; } #panelEtiquetas, #panelEtiquetas * { visibility: visible; } #panelEtiquetas { position: absolute; left: 0; top: 0; width: 100%; border: 0; } .noimp { display: none !important; } }
 </style>
 </head>
 <body>
 <h2>🍝 Nueva venta</h2>
+
+<div id="bloqueBorradores">
+  <div class="fila">
+    <div><button class="sec" type="button" id="btnBorradores" onclick="abrirBorradores()">📝 Borradores</button></div>
+    <div><button class="sec" type="button" id="btnGuardarBorrador" onclick="guardarBorrador()">💾 Guardar como borrador</button></div>
+  </div>
+  <div id="estadoBorrador" class="estado"></div>
+  <div id="panelBorradores" class="oculto tk"></div>
+</div>
 
 <label for="concepto">Concepto</label>
 <select id="concepto">
@@ -105,6 +124,8 @@
 <h3>🛒 Productos</h3>
 <label for="producto">Producto</label>
 <select id="producto"><option value="">Cargando...</option></select>
+<div id="infoExist" class="estado info"></div>
+<details id="detExist"><summary>📦 Existencias del PDV <span id="tsExist"></span></summary><div id="listaExist"></div></details>
 
 <div class="fila">
   <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" min="1" step="1" value="1"></div>
@@ -196,6 +217,7 @@
 <script>
 var catalogo = [], combos = [], carrito = [], clienteSel = null, forzarNuevo = false, timer = null, cps = {};
 var zonas = {}, reglasEnvio = { subsidio: 30, pastasGratis: 2 }, envioManual = false, costoManual = false;
+var existencias = {}, existTs = '', borradorActual = null;
 var $ = function (id) { return document.getElementById(id); };
 
 /* ---------- precio (misma regla que la hoja Movimientos) ---------- */
@@ -248,6 +270,8 @@ document.addEventListener('DOMContentLoaded', function () {
   $('cp').addEventListener('input', function () { envioManual = false; costoManual = false; infoCP(); render(); });
   $('estadoPedido').addEventListener('change', actualizarMotivo);
   $('producto').addEventListener('change', revisarServicio);
+  $('producto').addEventListener('change', infoExist);
+  $('cantidad').addEventListener('input', infoExist);
   $('formaPago').addEventListener('change', function () { $('estadoPago').value = $('formaPago').value === 'Pendiente' ? 'Pendiente' : 'Pagado'; });
   msg('estado', '⏳ Cargando listas...', 'info');
   google.script.run.withSuccessHandler(function (z) {
@@ -275,8 +299,130 @@ document.addEventListener('DOMContentLoaded', function () {
     (L.cps || []).forEach(function (x) { cps[x.cp] = x.cobertura; var o = document.createElement('option'); o.value = x.cp; o.label = x.cobertura; dl.appendChild(o); });
     msg('estado', '✓ Formulario listo.', 'ok');
     render();
+    cargarExistencias(); contarBorradores();
   }).withFailureHandler(function (e) { msg('estado', '❌ ' + e.message, 'error'); }).obtenerDatosFormulario();
+  setInterval(function () { if (document.visibilityState === 'visible' && catalogo.length) cargarExistencias(); }, 30000);
 });
+
+/* ---------- existencias del PDV (casi en vivo: se refrescan cada 30 s) ---------- */
+function cargarExistencias() {
+  google.script.run.withSuccessHandler(function (r) {
+    existencias = {}; (r.productos || []).forEach(function (p) { existencias[p.producto] = p.existencia; });
+    existTs = r.ts || '';
+    pintarExistencias(); infoExist();
+  }).withFailureHandler(function () { $('tsExist').textContent = '(no pude leerlas)'; }).existenciasPdvApp();
+}
+function pintarExistencias() {
+  $('tsExist').textContent = existTs ? '· a las ' + existTs : '';
+  var nombres = Object.keys(existencias).filter(function (n) { return !esServicio(n); }).sort();
+  $('listaExist').innerHTML = nombres.map(function (n) {
+    var e = existencias[n];
+    return '<div>' + esc(n) + ': <b>' + (e === null ? 's/d' : e) + '</b></div>';
+  }).join('');
+}
+function infoExist() {
+  var n = $('producto').value, hay = existencias[n];
+  if (!n || hay === undefined || hay === null) { $('infoExist').style.display = 'none'; return; }
+  var enCarrito = 0; carrito.forEach(function (i) { if (i.producto === n) enCarrito += Number(i.cantidad) || 0; });
+  var pide = enCarrito + (Number($('cantidad').value) || 0), falta = !esIngreso() && pide > hay;
+  msg('infoExist', 'En el PDV hay <b>' + hay + '</b>' + (enCarrito ? ' · en este carrito ya hay ' + enCarrito : '') + (falta ? ' · ⚠️ pides ' + pide + ': no alcanza (se puede guardar igual, queda en negativo)' : ''), falta ? 'warn' : 'info');
+}
+
+/* ---------- borradores ---------- */
+function datosBorrador() {
+  var cs = clienteSel ? { id: clienteSel.id, nombre: clienteSel.nombre, nombrePila: clienteSel.nombrePila, apellido: clienteSel.apellido, telefono: clienteSel.telefono,
+                          direccion: clienteSel.direccion, correo: clienteSel.correo, canal: clienteSel.canal, cp: clienteSel.cp } : null;
+  return {
+    clienteSel: cs, forzarNuevo: forzarNuevo, envioManual: envioManual, costoManual: costoManual,
+    nombre: $('nombre').value, apellido: $('apellido').value, direccion: $('direccion').value, correo: $('correo').value, canal: $('canal').value,
+    cp: $('cp').value.trim(), fuente: $('fuente').value, plataforma: $('plataforma').value, campana: $('campana').value,
+    envioCliente: $('envioCliente').value, costoEntrega: $('costoEntrega').value, comision: $('comision').value,
+    direccionEntrega: $('direccionEntrega').value, horaSalida: $('horaSalida').value, horaPrometida: $('horaPrometida').value,
+    estadoPedido: $('estadoPedido').value, estadoPago: $('estadoPago').value, incidencia: $('incidencia').value, formaPago: $('formaPago').value,
+    carrito: carrito.map(function (i) { return { producto: i.producto, cantidad: i.cantidad, tipo: i.tipo || '', manual: i.manual === undefined ? '' : i.manual }; })
+  };
+}
+function contarBorradores() {
+  google.script.run.withSuccessHandler(function (l) { $('btnBorradores').textContent = '📝 Borradores (' + (l || []).length + ')'; })
+    .withFailureHandler(function () { $('btnBorradores').textContent = '📝 Borradores'; }).borradorListarApp();
+}
+function guardarBorrador() {
+  if (esIngreso()) return;
+  var tel = $('telefono').value.replace(/\D/g, '');
+  if ($('sinTel').checked || tel.length !== 10) { msg('estadoBorrador', 'Un borrador necesita el teléfono de 10 dígitos.', 'error'); return; }
+  var cp = $('cp').value.trim(), motivo = !cp ? 'Falta C.P.' : (!zonas[cp] ? 'C.P. fuera de lista' : '');
+  var b = { id: borradorActual ? borradorActual.id : '', version: borradorActual ? borradorActual.version : 0, telefono: tel,
+            nombre: ($('nombre').value + ' ' + $('apellido').value).replace(/\s+/g, ' ').trim(), motivo: motivo, datos: datosBorrador() };
+  $('btnGuardarBorrador').disabled = true; msg('estadoBorrador', '💾 Guardando borrador...', 'info');
+  google.script.run.withSuccessHandler(function (r) {
+    $('btnGuardarBorrador').disabled = false;
+    borradorActual = { id: r.id, version: r.version };
+    msg('estadoBorrador', '✓ Borrador ' + esc(r.id) + ' guardado (versión ' + r.version + '). Puedes seguir editándolo o dejarlo para después.', 'ok');
+    contarBorradores();
+  }).withFailureHandler(function (e) {
+    $('btnGuardarBorrador').disabled = false; msg('estadoBorrador', '❌ ' + esc(e.message), 'error');
+  }).borradorGuardarApp(b);
+}
+function abrirBorradores() {
+  var p = $('panelBorradores');
+  if (p.className.indexOf('oculto') === -1) { p.className = 'oculto tk'; return; }
+  pintarBorradores();
+}
+function pintarBorradores() {
+  var p = $('panelBorradores'); p.className = 'tk'; p.innerHTML = '⏳ Cargando borradores...';
+  google.script.run.withSuccessHandler(function (l) {
+    l = l || [];
+    $('btnBorradores').textContent = '📝 Borradores (' + l.length + ')';
+    p.innerHTML = '<b>📝 Borradores abiertos</b>' + (l.length ? l.map(function (b) {
+      return '<div class="item"><b>' + esc(b.nombre || 'Sin nombre') + '</b> · ' + esc(b.telefono) + '<br>' + b.productos + ' producto(s) · ' + esc(b.origen) + ' · ' + esc(b.usuario) + ' · ' + esc(b.actualizado) +
+             (b.motivo ? '<br>⚠️ ' + esc(b.motivo) : '') +
+             '<div class="b3"><button class="agregar" onclick="abrirBorrador(\'' + esc(b.id) + '\')">✏️ Abrir y editar</button><button class="del" onclick="descartarBorrador(\'' + esc(b.id) + '\')">🗑 Descartar</button></div></div>';
+    }).join('') : '<div class="estado info" style="display:block">No hay borradores abiertos.</div>') +
+      '<button class="sec" onclick="abrirBorradores()">Cerrar</button>';
+  }).withFailureHandler(function (e) { p.innerHTML = '❌ ' + esc(e.message) + '<button class="sec" onclick="abrirBorradores()">Cerrar</button>'; }).borradorListarApp();
+}
+function descartarBorrador(id) {
+  if (!confirm('¿Descartar el borrador ' + id + '? Ya no aparecerá en la lista.')) return;
+  google.script.run.withSuccessHandler(function () {
+    if (borradorActual && borradorActual.id === id) borradorActual = null;
+    pintarBorradores();
+  }).withFailureHandler(function (e) { msg('estadoBorrador', '❌ ' + esc(e.message), 'error'); }).borradorDescartarApp(id);
+}
+function abrirBorrador(id) {
+  if (!catalogo.length) { msg('estadoBorrador', 'Espera a que cargue el formulario.', 'warn'); return; }
+  if (carrito.length && (!borradorActual || borradorActual.id !== id) && !confirm('Lo que tienes en pantalla se va a reemplazar. ¿Continuar?')) return;
+  msg('estadoBorrador', '⏳ Abriendo borrador...', 'info');
+  google.script.run.withSuccessHandler(aplicarBorrador).withFailureHandler(function (e) { msg('estadoBorrador', '❌ ' + esc(e.message), 'error'); }).borradorLeerApp(id);
+}
+function aplicarBorrador(b) {
+  limpiarTodo();
+  var d = b.datos || {};
+  clienteSel = d.clienteSel || null; forzarNuevo = !!d.forzarNuevo;
+  $('telefono').value = b.telefono || ''; $('nombre').value = d.nombre || ''; $('apellido').value = d.apellido || '';
+  $('idCliente').value = clienteSel ? clienteSel.id : ''; $('direccion').value = d.direccion || ''; $('correo').value = d.correo || ''; $('canal').value = d.canal || '';
+  $('cp').value = d.cp || ''; infoCP(); actualizarLead();
+  $('fuente').value = d.fuente || ''; $('plataforma').value = d.plataforma || ''; $('campana').value = d.campana || '';
+  envioManual = !!d.envioManual; costoManual = !!d.costoManual;
+  $('envioCliente').value = d.envioCliente === undefined ? '' : d.envioCliente; $('costoEntrega').value = d.costoEntrega || ''; $('comision').value = d.comision || '';
+  $('direccionEntrega').value = d.direccionEntrega || ''; $('horaSalida').value = d.horaSalida || ''; $('horaPrometida').value = d.horaPrometida || '';
+  if (d.estadoPedido) $('estadoPedido').value = d.estadoPedido;
+  if (d.estadoPago) $('estadoPago').value = d.estadoPago;
+  if (d.incidencia) $('incidencia').value = d.incidencia;
+  $('formaPago').value = d.formaPago || ''; actualizarMotivo();
+  var faltan = [];
+  carrito = (d.carrito || []).filter(function (i) {
+    var ok = catalogo.some(function (p) { return p.nombre === i.producto; });
+    if (!ok) faltan.push(i.producto);
+    return ok;
+  });
+  borradorActual = { id: b.id, version: b.version };
+  $('panelBorradores').className = 'oculto tk';
+  if (clienteSel) msg('estadoCliente', '✓ Cliente existente: ' + esc(clienteSel.nombre) + ' · ' + esc(clienteSel.id), 'ok');
+  else msg('estadoCliente', '🆕 Cliente nuevo: su ID se asigna al guardar.', 'info');
+  msg('estadoBorrador', '✏️ Editando el borrador ' + esc(b.id) + (b.motivo ? ' · ⚠️ ' + esc(b.motivo) : '') + '. Los precios se recalculan con el catálogo de hoy.' +
+      (faltan.length ? '<br>⚠️ Ya no están en el catálogo y se quitaron: ' + esc(faltan.join(', ')) : ''), faltan.length ? 'warn' : 'info');
+  render();
+}
 
 /* ---------- entrega, motivo y servicio (envío a domicilio) ---------- */
 function actualizarEntrega() { if (!$('direccionEntrega').value.trim()) $('direccionEntrega').value = $('direccion').value; }
@@ -377,6 +523,7 @@ $('concepto').addEventListener('change', function () {
   var ing = esIngreso();
   $('bloqueCliente').className = ing ? 'oculto' : '';
   $('bloqueTipo').className = ing ? 'oculto' : '';
+  $('bloqueBorradores').className = ing ? 'oculto' : '';
   $('bloqueManual').className = 'oculto'; $('tipo').value = '';
   $('bloqueIngreso').className = ing ? '' : 'oculto'; $('bloquePedido').className = ing ? 'oculto' : '';
   if (ing) { $('fechaEntrada').value = hoyISO(); loteManual = false; }
@@ -461,6 +608,7 @@ function render() {
   }
   var n = $('notaPromo');
   if (!ing && r.hayPromo) { n.style.display = 'block'; n.textContent = '🎉 Combo pasta + salsa aplicado (ahorro ' + dinero(r.descuento) + ').'; } else n.style.display = 'none';
+  infoExist();
 }
 
 /* ---------- guardar ---------- */
@@ -517,6 +665,13 @@ function guardar() {
       }
     }
     msg('estado', t, 'ok');
+    if (!ing && borradorActual) {                               // la venta ya se guardó: se cierra el borrador de donde venía
+      var bid = borradorActual.id; borradorActual = null;
+      google.script.run.withSuccessHandler(function () { contarBorradores(); })
+        .withFailureHandler(function () { msg('estadoBorrador', '⚠️ La venta se guardó, pero el borrador ' + esc(bid) + ' sigue abierto. Descártalo desde «Borradores».', 'warn'); })
+        .borradorCobradoApp(bid, r.idPedido || '');
+    }
+    cargarExistencias(); setTimeout(cargarExistencias, 16000);
     if (!ing && r.ticket) iniciarTicket(r);
     else if (ing && r.etiquetas && r.etiquetas.length) mostrarEtiquetas(r.etiquetas);
     else setTimeout(limpiarTodo, 4500);
@@ -533,6 +688,7 @@ function guardar() {
       } else { forzarNuevo = true; msg('estado', 'Se guardará como cliente nuevo. Presiona GUARDAR.', 'info'); }
       return;
     }
+    if (ing && /permiso|autoriz|acceso|nivel/i.test(m)) m += ' (los ingresos al punto de venta solo los puede hacer Operaciones)';
     msg('estado', '❌ ' + m, 'error');
   }).guardarVenta(datos);
 }
@@ -601,8 +757,9 @@ function terminarTicket(texto) {
 }
 
 function limpiarTodo() {
-  $('concepto').value = 'Venta'; $('bloqueCliente').className = ''; $('bloqueTipo').className = '';
+  $('concepto').value = 'Venta'; $('bloqueCliente').className = ''; $('bloqueTipo').className = ''; $('bloqueBorradores').className = '';
   clienteNuevo(); $('estadoCliente').style.display = 'none';
+  borradorActual = null; $('estadoBorrador').style.display = 'none'; $('panelBorradores').className = 'oculto tk';
   $('producto').value = ''; $('cantidad').value = '1'; $('tipo').value = ''; $('manual').value = ''; $('bloqueManual').className = 'oculto';
   $('formaPago').value = ''; carrito = []; $('estado').style.display = 'none';
   $('bloquePedido').className = ''; $('fuente').value = ''; $('plataforma').value = ''; $('campana').value = ''; $('cp').value = ''; $('infoCP').style.display = 'none';
