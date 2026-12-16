@@ -17,8 +17,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#222222">
-<title>Bonta</title>
+<meta name="theme-color" content="#7F5C0E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="https://bontamx.github.io/bonta.mx/icon-192.png">
+<link rel="apple-touch-icon" href="https://bontamx.github.io/bonta.mx/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PDV">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Bonta PDV</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #fafafa; color: #222; font-size: 16px; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
@@ -103,6 +110,8 @@
       <div class="reglas">Lo que tu rol puede hacer (0 = sin acceso, 1 ver, 2 capturar, 3 editar, 4 administrar):</div>
       <table id="iPermisos"></table>
     </details>
+<button class="secundario" id="bNotificaciones">🔔 Activar notificaciones</button>
+<div class="reglas" id="nEstado" style="text-align:center"></div>
 <button class="secundario" id="bCambiarMia">Cambiar mi contraseña</button>
     <button class="principal" id="bSalir">Cerrar sesión</button>
   </section>
@@ -121,8 +130,8 @@ var CLAVE_SESION = 'bonta_sesion';
 var estado = { token: '', usuario: null, permisos: {}, forzarCambio: false };
 
 function guardarSesion() { try { localStorage.setItem(CLAVE_SESION, JSON.stringify({ token: estado.token, t: Date.now() })); } catch (e) {} }
-function leerSesion() { try { var s = JSON.parse(localStorage.getItem(CLAVE_SESION) || 'null'); return s && s.token && Date.now() - s.t < 12 * 3600e3 ? s.token : ''; } catch (e) { return ''; } }
-function borrarSesion() { try { localStorage.removeItem(CLAVE_SESION); } catch (e) {} estado.token = ''; estado.usuario = null; estado.permisos = {}; }
+function leerSesion() { try { var s = JSON.parse(localStorage.getItem(CLAVE_SESION) || 'null'); return s && s.token ? s.token : ''; /* la sesión se queda abierta en localStorage hasta cerrar sesión o que el servidor la rechace */ } catch (e) { return ''; } }
+function borrarSesion() { try { localStorage.removeItem(CLAVE_SESION); } catch (e) {} try { if (window.caches) caches.delete('bonta-avisos'); } catch (e) {} estado.token = ''; estado.usuario = null; estado.permisos = {}; }
 
 function aviso(texto, tipo) { var a = $('aviso'); if (!texto) { a.style.display = 'none'; return; } a.className = 'aviso ' + tipo; a.textContent = texto; a.style.display = 'block'; }
 function mostrar(id) {
@@ -159,7 +168,7 @@ function irACambio(obligatorio) {
   $('bCancelarCambio').className = obligatorio ? 'enlace oculto' : 'enlace';
   mostrar('pCambio');
 }
-function irAInicio() {
+function irAInicio() { try { history.replaceState({ bontaPanel: true }, '', location.href); } catch (e) {}
   var u = estado.usuario || {};
   $('iSaludo').textContent = 'Hola, ' + (u.nombre || '');
   $('iRol').textContent = 'Rol: ' + (u.rol || '');
