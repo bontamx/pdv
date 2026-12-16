@@ -1,0 +1,39 @@
+{
+  "name": "Bonta PDV",
+  "short_name": "PDV",
+  "description": "Punto de venta de Bonta",
+  "lang": "es-MX",
+  "id": "./index.html",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF1C0",
+  "theme_color": "#7F5C0E",
+  "icons": [
+    {
+      "src": "https://bontamx.github.io/bonta.mx/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://bontamx.github.io/bonta.mx/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://bontamx.github.io/bonta.mx/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
