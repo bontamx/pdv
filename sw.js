@@ -10,7 +10,7 @@
      el push verdadero con la app cerrada requiere un servidor push (VAPID/FCM),
      para lo que ya queda el manejador 'push' de abajo.
    Las llamadas a la API (POST a otro origen) nunca pasan por la caché. */
-var CACHE = 'bonta-pdv-v2';
+var CACHE = 'bonta-pdv-v3-fcm';
 var SHELL = [
   './',
   './index.html',
@@ -24,7 +24,7 @@ var SHELL = [
   './clientes.html',
   './cancelar.html',
   './marketing.html',
-  './usuarios.html'
+  './usuarios.html',  './push-fcm.js'
 ];
 var ICONO = 'https://bontamx.github.io/bonta.mx/icon-192.png';
 
@@ -91,7 +91,7 @@ self.addEventListener('notificationclick', function (e) {
    manda {title, body, tag, url} y aquí se muestra igual que los avisos locales. */
 self.addEventListener('push', function (e) {
   var datos = {};
-  try { datos = e.data ? e.data.json() : {}; } catch (x) { datos = { body: e.data ? e.data.text() : '' }; }
+  try { datos = e.data ? e.data.json() : {}; } catch (x) { datos = { body: e.data ? e.data.text() : '' }; } if (datos && (datos.data || datos.notification || datos.from)) return;
   e.waitUntil(self.registration.showNotification(datos.title || '🔔 Bonta PDV', {
     body: datos.body || 'Hay un movimiento nuevo en el PDV.',
     tag: datos.tag || 'bonta-push',
@@ -151,3 +151,57 @@ function revisarPedidosSW() {
 self.addEventListener('periodicsync', function (e) {
   if (e.tag === 'bonta-pedidos') e.waitUntil(revisarPedidosSW());
 });
+
+
+/* Push FCM (app cerrada o en segundo plano). Mismo service worker y
+   alcance /pdv/: no rompe cache ni avisos locales. El servidor manda
+   mensaje solo-datos {title, body, folio, total, clave, tag, url} para
+   mostrarlo aqui una sola vez, sin duplicar con el listener push. */
+function marcarVistoPushFCM(d) {
+  var ids = [d.idPedido, d.folio].filter(Boolean);
+  var estados = ['Por cobrar', 'Por aceptar', 'Borrador', 'Revisar', 'Registrado', 'Pendiente'];
+  return caches.open('bonta-avisos').then(function (c) {
+    return c.match('./__avisos_config').then(function (r) { return r ? r.json() : null; }).then(function (cfg) {
+      if (!cfg) return;
+      if (!Array.isArray(cfg.vistos)) cfg.vistos = [];
+      ids.forEach(function (id) {
+        estados.forEach(function (est) {
+          var clave = id + '|' + est;
+          if (cfg.vistos.indexOf(clave) < 0) cfg.vistos.push(clave);
+        });
+      });
+      if (d.clave && cfg.vistos.indexOf(d.clave) < 0) cfg.vistos.push(d.clave);
+      cfg.vistos = cfg.vistos.slice(-300);
+      return c.put('./__avisos_config', new Response(JSON.stringify(cfg), { headers: { 'Content-Type': 'application/json' } }));
+    });
+  }).catch(function () {});
+}
+try {
+  importScripts('https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js');
+  importScripts('https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js');
+  firebase.initializeApp({
+    apiKey: 'AIzaSyCi_oRwqA8RzHOd5Ug_uURcLuUv8flRlBo',
+    authDomain: 'bonta-pdv.firebaseapp.com',
+    projectId: 'bonta-pdv',
+    storageBucket: 'bonta-pdv.firebasestorage.app',
+    messagingSenderId: '413449760007',
+    appId: '1:413449760007:web:a9d9b62cdafa7327bb29a2'
+  });
+  firebase.messaging().onBackgroundMessage(function (payload) {
+    var d = (payload && payload.data) || {};
+    var titulo = d.title || (payload.notification && payload.notification.title) || 'Nuevo pedido Bonta';
+    var cuerpo = d.body || (payload.notification && payload.notification.body) || 'Hay un pedido nuevo en el PDV';
+    var clave = d.clave || ((d.idPedido || d.folio || 'pedido') + '|Por cobrar');
+    return marcarVistoPushFCM(d).then(function () {
+      return self.registration.showNotification(titulo, {
+        body: cuerpo,
+        tag: d.tag || ('bonta-' + clave),
+        icon: ICONO,
+        badge: ICONO,
+        vibrate: [200, 100, 200],
+        requireInteraction: true,
+        data: { url: d.url || './index.html' }
+      });
+    });
+  });
+} catch (e) { /* Si Firebase no carga, siguen cache y avisos locales. */ }
