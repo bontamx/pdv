@@ -236,7 +236,7 @@ $('bRestablecer').addEventListener('click', function () {
 });
 
 $('bSalir').addEventListener('click', function () {
-  var t = estado.token; borrarSesion(); mostrar('pLogin'); aviso('Sesión cerrada.', 'ok');
+  var t = estado.token; borrarSesion(); try { history.replaceState({ bontaPanel: false }, '', location.href); } catch (e) {} mostrar('pLogin'); aviso('Sesión cerrada.', 'ok');
   if (t) api('logout', {}, t).catch(function () {});
 });
 
@@ -245,6 +245,10 @@ Array.prototype.forEach.call(document.querySelectorAll('.ver'), function (b) {
   b.addEventListener('click', function () { var i = $(b.getAttribute('data-ver')); var ver = i.type === 'password'; i.type = ver ? 'text' : 'password'; b.textContent = ver ? 'Ocultar' : 'Ver'; });
 });
 
+/* App instalable: service worker */
+if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+/* Al regresar con el botón atrás, Chrome puede restaurar esta página desde su caché de historial sin ejecutar el script: se vuelve a revisar la sesión guardada para quedar en el panel principal (o en el acceso si se cerró sesión). */
+window.addEventListener('pageshow', function (e) { if (!e.persisted) return; var t = leerSesion(); if (t) { estado.token = t; if ($('pLogin').className !== 'oculto') { api('yo', {}, t).then(function (r) { estado.usuario = r.usuario; estado.permisos = r.permisos || {}; irAInicio(); }).catch(function (err) { if (!sesionVencida(err)) mostrar('pLogin'); }); } window.dispatchEvent(new Event('bonta:visible')); } else if ($('pInicio').className !== 'oculto') { estado.token = ''; estado.usuario = null; estado.permisos = {}; mostrar('pLogin'); } });
 /* al abrir: si hay sesión guardada, entrar directo */
 (function () {
   var t = leerSesion();
@@ -358,7 +362,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.ver'), function (b) {
     if (cargando || !puedeVer()) { cont.className = puedeVer() ? '' : 'oculto'; return; }
     cargando = true; cont.className = '';
     if (!conservarMsg) msg('');
-    negocio('inicioResumenApp', []).then(function (r) { datos = r.resultado; pintar(); })
+    negocio('inicioResumenApp', []).then(function (r) { datos = r.resultado; pintar(); revisarNuevos(datos); })
       .catch(function (e) { if (!sesionVencida(e)) msg('No pude cargar el resumen: ' + e.message, 'error'); })
       .then(function () { cargando = false; });
   }
@@ -366,7 +370,23 @@ Array.prototype.forEach.call(document.querySelectorAll('.ver'), function (b) {
   $('rRefrescar').addEventListener('click', function () { cargar(false); });
   var pi = $('pInicio');
   function visible() { return pi.className.indexOf('oculto') === -1; }
+/* ---------- notificaciones de pedidos/cobros nuevos ---------- */
+var AVISOS_CLAVE = 'bonta_avisos_vistos';
+function avisosVistos() { try { return JSON.parse(localStorage.getItem(AVISOS_CLAVE) || 'null'); } catch (e) { return null; } }
+function guardarVistos(v) { try { localStorage.setItem(AVISOS_CLAVE, JSON.stringify(v.slice(-200))); } catch (e) {} }
+function guardarConfigAvisos() { try { if (!window.caches || !('Notification' in window) || Notification.permission !== 'granted') return; var s = JSON.parse(localStorage.getItem('bonta_sesion') || 'null'); if (!s || !s.token) return; var cfg = { api: localStorage.getItem('bonta_api') || '', token: s.token, vistos: avisosVistos() || [] }; caches.open('bonta-avisos').then(function (c) { return c.put('./__avisos_config', new Response(JSON.stringify(cfg), { headers: { 'Content-Type': 'application/json' } })); }).catch(function () {}); } catch (e) {} }
+function mostrarAviso(titulo, cuerpo, tag) { if (!('Notification' in window) || Notification.permission !== 'granted') return; var opts = { body: cuerpo, tag: tag, icon: 'https://bontamx.github.io/bonta.mx/icon-192.png', badge: 'https://bontamx.github.io/bonta.mx/icon-192.png', data: { url: 'pedidos.html' } }; if (navigator.serviceWorker && navigator.serviceWorker.ready) { navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification(titulo, opts); }).catch(function () { try { new Notification(titulo, opts); } catch (e) {} }); } else { try { new Notification(titulo, opts); } catch (e) {} } }
+function revisarNuevos(d) { if (!d) return; var movs = []; (d.pendientes || []).forEach(function (x) { movs.push({ clave: String(x.id) + '|' + (x.estado || 'Por cobrar'), titulo: '🛎️ Nuevo pedido en Bonta', cuerpo: 'Folio ' + x.id + ' · ' + (x.cliente || 'Cliente') + ' · ' + dinero(x.total) + (x.estado ? ' · ' + x.estado : '') }); }); (d.recientes || []).forEach(function (x) { movs.push({ clave: String(x.id) + '|Pagado', titulo: '💰 Cobro registrado en Bonta', cuerpo: 'Folio ' + x.id + ' · ' + (x.cliente || 'Cliente') + ' · ' + dinero(x.total) + (x.forma ? ' · ' + x.forma : '') }); }); var vistos = avisosVistos(); if (!vistos) { guardarVistos(movs.map(function (m) { return m.clave; })); guardarConfigAvisos(); return; } var nuevos = movs.filter(function (m) { return vistos.indexOf(m.clave) < 0; }); if (nuevos.length) { if (nuevos.length > 3) mostrarAviso('🔔 Movimientos nuevos en Bonta', nuevos.length + ' compras/movimientos nuevos. Toca para abrir el PDV.', 'bonta-movimientos'); else nuevos.forEach(function (m) { mostrarAviso(m.titulo, m.cuerpo, 'bonta-' + m.clave); }); guardarVistos(vistos.concat(nuevos.map(function (m) { return m.clave; }))); } guardarConfigAvisos(); }
+function registrarSync() { try { if (!navigator.serviceWorker || !navigator.serviceWorker.ready) return; navigator.serviceWorker.ready.then(function (reg) { if (reg.periodicSync) return reg.periodicSync.register('bonta-pedidos', { minInterval: 60 * 60 * 1000 }); }).catch(function () {}); } catch (e) {} }
+function estadoNotificaciones() { var b = document.getElementById('bNotificaciones'), n = document.getElementById('nEstado'); if (!b) return; if (!('Notification' in window)) { b.textContent = '🔕 Notificaciones no soportadas'; b.disabled = true; if (n) n.textContent = 'Este navegador no soporta notificaciones.'; return; } if (Notification.permission === 'granted') { b.textContent = '🔔 Notificaciones activadas'; if (n) n.textContent = 'Avisaremos de pedidos y cobros nuevos mientras la app esté abierta o en segundo plano.'; } else if (Notification.permission === 'denied') { b.textContent = '🔕 Notificaciones bloqueadas'; if (n) n.textContent = 'Permítelas en Chrome: menú ⋮, Configuración, Configuración de sitios, Notificaciones.'; } else { b.textContent = '🔔 Activar notificaciones'; if (n) n.textContent = 'Recibe un aviso en el teléfono cuando entre un pedido o cobro nuevo.'; } }
+function activarNotificaciones() { if (!('Notification' in window)) { estadoNotificaciones(); return; } Notification.requestPermission().then(function (p) { estadoNotificaciones(); if (p === 'granted') { guardarConfigAvisos(); registrarSync(); mostrarAviso('🔔 Notificaciones de Bonta activadas', 'Te avisaremos cuando haya pedidos o cobros nuevos.', 'bonta-activadas'); cargar(true); } }).catch(function () { estadoNotificaciones(); }); }
+var bNotif = document.getElementById('bNotificaciones'); if (bNotif) { bNotif.addEventListener('click', activarNotificaciones); estadoNotificaciones(); if ('Notification' in window && Notification.permission === 'granted') { guardarConfigAvisos(); registrarSync(); } }
   new MutationObserver(function () { if (visible()) cargar(false); }).observe(pi, { attributes: true, attributeFilter: ['class'] });
+/* Revisión continua de pedidos/cobros nuevos mientras la app esté abierta o en segundo plano (Chrome puede espaciar los temporizadores en segundo plano); se reanuda de inmediato al volver a primer plano, al regresar con atrás o al recuperar conexión. Esta actividad también mantiene viva la sesión. */
+setInterval(function () { if (visible()) cargar(true); }, 45000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden && visible()) { estadoNotificaciones(); cargar(true); } });
+window.addEventListener('bonta:visible', function () { if (visible()) cargar(true); });
+window.addEventListener('online', function () { if (visible()) cargar(true); });
   if (visible()) cargar(false);
 })();
 </script>
