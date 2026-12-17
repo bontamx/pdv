@@ -60,6 +60,16 @@
   .almWarn { color:#b00020; font-weight:bold; }
   .almCero { opacity:.62; }
   .almCero .almCant { color:#b00020; }
+
+  /* Almacén PDV flotante: visible en todo momento tras iniciar sesión */
+  #almFab { position:fixed; right:16px; bottom:calc(16px + env(safe-area-inset-bottom)); z-index:900; width:auto; margin:0; padding:14px 18px; border-radius:999px; background:#7F5C0E; color:#fff; box-shadow:0 6px 20px rgba(42,30,22,.35); font-size:16px; }
+  #almFab:active { transform:scale(.97); }
+  #almOverlay { position:fixed; inset:0; z-index:950; background:rgba(42,30,22,.55); display:none; }
+  #almOverlay.abierto { display:block; }
+  #almPanel { position:absolute; left:0; right:0; bottom:0; top:6%; max-width:520px; margin:0 auto; background:#FFF8E1; border-radius:18px 18px 0 0; padding:16px 16px calc(16px + env(safe-area-inset-bottom)); overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  #almPanel h2 { margin:0 0 4px; color:#2A1E16; }
+  #almCerrar { position:sticky; top:0; float:right; width:auto; margin:0; padding:10px 16px; background:#2A1E16; color:#fff; border-radius:999px; }
+  body.almBloqueado { overflow:hidden; }
 </style>
 </head>
 <body>
@@ -144,6 +154,21 @@
   <div id="aviso" class="aviso"></div>
 </main>
 
+<button type="button" id="almFab" class="oculto" aria-label="Ver existencias del almacén PDV">📦 Existencias</button>
+<div id="almOverlay" role="dialog" aria-modal="true" aria-label="Almacén PDV en tiempo real">
+  <div id="almPanel">
+    <button type="button" id="almCerrar">✕ Cerrar</button>
+    <h2>📦 Almacén PDV</h2>
+    <div class="almMeta">Existencias en tiempo real. Solo lectura; al cerrar vuelves a donde estabas.</div>
+    <div class="almTop">
+      <input id="almFBuscar" type="search" placeholder="Buscar producto... (ej. tortellini)" autocomplete="off" style="flex:1">
+      <button type="button" id="almFActualizar">↻</button>
+    </div>
+    <div class="almMeta" id="almFMeta"></div>
+    <div id="almFLista"></div>
+  </div>
+</div>
+
 <script>
 /* ============ CONFIGURACIÓN: dirección de tu implementación web (termina en /exec) ============ */
 var API_URL = 'https://script.google.com/macros/s/AKfycbywHZIp_cOzGjNuKQ6RFWPhkwA-k51GC6xZADzPw1LSVrrxP3_f9iyWdvLtFOD_IoT8iQ/exec';
@@ -162,6 +187,9 @@ function aviso(texto, tipo) { var a = $('aviso'); if (!texto) { a.style.display 
 function mostrar(id) {
   ['pLogin', 'pCambio', 'pRecuperar', 'pInicio', 'pAlmacen'].forEach(function (p) { $(p).className = p === id ? '' : 'oculto'; });
   aviso('');
+  /* Botón flotante de existencias: visible tras iniciar sesión, en todas las pantallas */
+  var fab = $('almFab');
+  if (fab) fab.className = (estado.token && id !== 'pLogin' && id !== 'pRecuperar') ? '' : 'oculto';
 }
 function ocupado(btn, si, texto) { btn.disabled = si; if (si) { btn.dataset.t = btn.textContent; btn.textContent = texto || 'Un momento...'; } else if (btn.dataset.t) btn.textContent = btn.dataset.t; }
 
@@ -276,6 +304,67 @@ function cargarAlmacen() {
 $('almBuscar').addEventListener('input', pintarAlmacen);
 $('almActualizar').addEventListener('click', cargarAlmacen);
 $('almVolver').addEventListener('click', irAInicio);
+
+/* ---------- Almacén PDV flotante (modal, no pierde la captura en curso) ---------- */
+var almFocoPrevio = null;
+function pintarAlmacenFlotante() {
+  var q = $('almFBuscar').value.trim().toLowerCase(), l = $('almFLista'); l.innerHTML = '';
+  var lista = almProductos.filter(function (p) { return !q || String(p.nombre).toLowerCase().indexOf(q) !== -1; });
+  var total = 0, descuadres = 0;
+  almProductos.forEach(function (p) { total += Number(p.sistema) || 0; if (Number(p.sistema) !== Number(p.lotes)) descuadres++; });
+  $('almFMeta').textContent = almProductos.length + ' productos · ' + total + ' piezas en sistema' +
+    (descuadres ? ' · ⚠ ' + descuadres + ' con descuadre lotes/sistema' : ' · sin descuadres') +
+    (almHora ? ' · actualizado ' + almHora : '');
+  lista.forEach(function (p) {
+    var sis = Number(p.sistema) || 0, lot = Number(p.lotes) || 0, desc = sis !== lot;
+    var d = document.createElement('div'); d.className = 'almCard' + (sis === 0 ? ' almCero' : '');
+    d.innerHTML = '<div class="fila"><span class="almNom">' + almEsc(p.nombre) + '</span><span class="almCant">' + sis + '</span></div>' +
+      '<div class="almSub">Sistema: <b>' + sis + '</b> · En lotes: ' + lot +
+      (desc ? ' · <span class="almWarn">⚠ no cuadra con el sistema</span>' : '') +
+      (sis === 0 ? ' · <span class="almWarn">sin existencia</span>' : '') + '</div>';
+    l.appendChild(d);
+  });
+  if (!l.children.length) l.innerHTML = '<div class="almCard">No hay productos que coincidan.</div>';
+}
+function cargarAlmacenFlotante() {
+  if (almCargando) { pintarAlmacenFlotante(); return; }
+  almCargando = true;
+  $('almFActualizar').disabled = true; $('almFMeta').textContent = 'Cargando existencias...';
+  api('negocio', { fn: 'almacenPDVApp', args: [] }, estado.token)
+    .catch(function (e) {
+      if (e && (e.codigo === 'SESION' || e.codigo === 'DEBE_CAMBIAR')) throw e;
+      return api('negocio', { fn: 'listarConteoApp', args: [] }, estado.token);
+    })
+    .then(function (r) {
+      var d = r.resultado || {};
+      almProductos = (d.productos || []).slice().sort(function (a, b) { return String(a.nombre).localeCompare(String(b.nombre), 'es'); });
+      almHora = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      pintarAlmacenFlotante();
+    })
+    .catch(function (e) {
+      if (!sesionVencida(e)) { $('almFMeta').textContent = ''; $('almFLista').innerHTML = '<div class="almCard"><span class="almWarn">No pude cargar el almacén:</span> ' + almEsc(e.message) + '</div>'; }
+      else cerrarAlmacenFlotante();
+    })
+    .then(function () { almCargando = false; $('almFActualizar').disabled = false; });
+}
+function abrirAlmacenFlotante() {
+  almFocoPrevio = document.activeElement;
+  $('almOverlay').className = 'abierto';
+  document.body.className += ' almBloqueado';
+  cargarAlmacenFlotante();
+  setTimeout(function () { $('almFBuscar').focus(); }, 60);
+}
+function cerrarAlmacenFlotante() {
+  $('almOverlay').className = '';
+  document.body.className = document.body.className.replace(/\s*almBloqueado/g, '');
+  if (almFocoPrevio && almFocoPrevio.focus) almFocoPrevio.focus();
+}
+$('almFab').addEventListener('click', abrirAlmacenFlotante);
+$('almCerrar').addEventListener('click', cerrarAlmacenFlotante);
+$('almOverlay').addEventListener('click', function (e) { if (e.target === $('almOverlay')) cerrarAlmacenFlotante(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('almOverlay').className === 'abierto') cerrarAlmacenFlotante(); });
+$('almFBuscar').addEventListener('input', pintarAlmacenFlotante);
+$('almFActualizar').addEventListener('click', cargarAlmacenFlotante);
 
 /* ---------- acciones ---------- */
 $('bEntrar').addEventListener('click', function () {
