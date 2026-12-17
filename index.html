@@ -178,10 +178,21 @@ function irAInicio() { try { history.replaceState({ bontaPanel: true }, '', loca
     a.textContent = m; b.textContent = estado.permisos[m]; tr.appendChild(a); tr.appendChild(b); t.appendChild(tr);
   });
   var m = $('iMenu'); m.innerHTML = '';
-  [['venta.html', '🧾 Nueva venta', 'Ventas', 2, '#1976d2'], ['pedidos.html', '📋 Pedidos por entregar', 'Pedidos', 1, '#2e7d32'], ['cancelar.html', '❌ Cancelar pedido o producto', 'Cancelaciones', 3, '#b00020'], ['conteo.html', '📦 Conteo físico', 'Inventario', 2, '#6a1b9a'], ['conteo.html?modo=ajuste', '🛠️ Ajuste de inventario', 'Inventario', 4, '#b26a00'], ['marketing.html', '📣 Marketing', 'Marketing', 1, '#c2185b'], ['cocina.html', '🏭 Almacén cocina', 'Almacén cocina', 2, '#00695c'], ['usuarios.html', '👥 Usuarios y permisos', 'Usuarios y permisos', 4, '#555555']].forEach(function (x) {
-    if ((estado.permisos[x[2]] || 0) < x[3]) return;
-    var a = document.createElement('a'); a.href = x[0]; a.textContent = x[1];
-    a.style.cssText = 'display:block;background:' + x[4] + ';color:#fff;text-decoration:none;border-radius:12px;padding:18px 14px;margin-top:12px;font-size:18px;font-weight:bold;text-align:center';
+  /* [página, texto, módulo, nivel para EJECUTAR, color, nivel para VER el botón]
+     Visibilidad (2026-12-17): con nivel 1 en el módulo se ven todos los botones,
+     pero ejecutar sigue exigiendo el nivel de siempre; el servidor también lo revisa. */
+  [['venta.html', '🧾 Nueva venta', 'Ventas', 2, '#1976d2', 2], ['pedidos.html', '📋 Pedidos por entregar', 'Pedidos', 1, '#2e7d32', 1], ['cancelar.html', '❌ Cancelar pedido o producto', 'Cancelaciones', 3, '#b00020', 1], ['conteo.html', '📦 Conteo físico', 'Inventario', 2, '#6a1b9a', 1], ['conteo.html?modo=ajuste', '🛠️ Ajuste de inventario', 'Inventario', 4, '#b26a00', 1], ['marketing.html', '📣 Marketing', 'Marketing', 1, '#c2185b', 1], ['cocina.html', '🏭 Almacén cocina', 'Almacén cocina', 2, '#00695c', 1], ['usuarios.html', '👥 Usuarios y permisos', 'Usuarios y permisos', 4, '#555555', 1]].forEach(function (x) {
+    var nivel = estado.permisos[x[2]] || 0;
+    if (nivel < x[5]) return;
+    var puedeEjecutar = nivel >= x[3];
+    var a = document.createElement('a'); a.href = puedeEjecutar ? x[0] : '#';
+    a.textContent = x[1] + (puedeEjecutar ? '' : ' (solo ver)');
+    a.style.cssText = 'display:block;background:' + x[4] + ';color:#fff;text-decoration:none;border-radius:12px;padding:18px 14px;margin-top:12px;font-size:18px;font-weight:bold;text-align:center' + (puedeEjecutar ? '' : ';opacity:.72');
+    if (!puedeEjecutar) a.addEventListener('click', function (e) {
+      e.preventDefault();
+      aviso('Solo lectura: tu rol puede ver este botón, pero no ejecutar «' + x[1].replace(/^\S+\s/, '') + '». Se necesita nivel ' + x[3] + ' en ' + x[2] + ' y tu rol tiene nivel ' + nivel + '.', 'info');
+      window.scrollTo(0, document.body.scrollHeight);
+    });
     m.appendChild(a);
   });
   if (!m.children.length) { m.innerHTML = '<div class="aviso info" style="display:block">Tu rol todavía no tiene pantallas asignadas. Pide acceso a la administración.</div>'; }
