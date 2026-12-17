@@ -426,5 +426,6 @@ $('cFecha').value = hoy(); $('pFecha').value = hoy(); $('tFecha').value = hoy();
 PARTES.forEach(function (p) { var c = leeCache(p); if (c) { aplicar(p, c.d); est[p].ts = c.t; est[p].deCache = true; } });
 pintar(); estado(); cargaTodo();
 </script>
+<script src="almacen-flotante.js?v=1"></script>
 </body>
 </html>
