@@ -1,7 +1,7 @@
 /* Almacén PDV flotante — botón fijo de existencias en tiempo real.
    Incluir en venta.html, pedidos.html, cancelar.html, conteo.html,
    marketing.html, cocina.html y usuarios.html antes de </body>:
-     <script src="almacen-flotante.js?v=1"></script>
+     <script src="almacen-flotante.js?v=2"></script>
    Solo lectura, todos los roles con sesión. No navega ni recarga:
    abre un modal sobre la pantalla actual, así la captura en curso
    (ej. una venta a medias) queda intacta al cerrar.
@@ -77,18 +77,16 @@
 
   function pintar() {
     var q = $('almFBuscar').value.trim().toLowerCase(), l = $('almFLista'); l.innerHTML = '';
-    var total = 0, descuadres = 0;
-    productos.forEach(function (p) { total += Number(p.sistema) || 0; if (Number(p.sistema) !== Number(p.lotes)) descuadres++; });
-    $('almFMeta').textContent = productos.length + ' productos · ' + total + ' piezas en sistema' +
-      (descuadres ? ' · ⚠ ' + descuadres + ' con descuadre lotes/sistema' : ' · sin descuadres') +
+    var total = 0;
+    productos.forEach(function (p) { total += Number(p.sistema) || 0; });
+    $('almFMeta').textContent = productos.length + ' productos · ' + total + ' unidades/porciones' +
       (hora ? ' · actualizado ' + hora : '');
     productos.filter(function (p) { return !q || String(p.nombre).toLowerCase().indexOf(q) !== -1; })
       .forEach(function (p) {
-        var sis = Number(p.sistema) || 0, lot = Number(p.lotes) || 0, desc = sis !== lot;
+        var sis = Number(p.sistema) || 0;
         var d = document.createElement('div'); d.className = 'almCard' + (sis === 0 ? ' almCero' : '');
         d.innerHTML = '<div class="fila"><span class="almNom">' + esc(p.nombre) + '</span><span class="almCant">' + sis + '</span></div>' +
-          '<div class="almSub">Sistema: <b>' + sis + '</b> · En lotes: ' + lot +
-          (desc ? ' · <span class="almWarn">⚠ no cuadra con el sistema</span>' : '') +
+          '<div class="almSub">Existencia: <b>' + sis + '</b> unidades/porciones' +
           (sis === 0 ? ' · <span class="almWarn">sin existencia</span>' : '') + '</div>';
         l.appendChild(d);
       });

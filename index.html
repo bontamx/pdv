@@ -255,7 +255,7 @@ function irAInicio() { try { history.replaceState({ bontaPanel: true }, '', loca
 
 /* ---------- Almacén PDV en tiempo real (solo lectura) ----------
    Reutiliza la función existente del backend listarConteoApp, que ya devuelve
-   productos con {nombre, sistema, lotes} desde Inventario PDV + Lotes.
+   productos con {nombre, sistema} desde Inventario PDV. Se muestran solo unidades/porciones en sistema.
    Nota: hoy el servidor exige Inventario nivel 2 para esa función (conteo);
    para abrirla a nivel 1 hace falta la acción de solo lectura almacenPDVApp
    preparada en AlmacenPDV.gs y su despliegue. Aquí se intenta primero
@@ -266,17 +266,15 @@ function irAAlmacen() { mostrar('pAlmacen'); cargarAlmacen(); }
 function pintarAlmacen() {
   var q = $('almBuscar').value.trim().toLowerCase(), l = $('almLista'); l.innerHTML = '';
   var lista = almProductos.filter(function (p) { return !q || String(p.nombre).toLowerCase().indexOf(q) !== -1; });
-  var total = 0, descuadres = 0;
-  almProductos.forEach(function (p) { total += Number(p.sistema) || 0; if (Number(p.sistema) !== Number(p.lotes)) descuadres++; });
-  $('almMeta').textContent = almProductos.length + ' productos · ' + total + ' piezas en sistema' +
-    (descuadres ? ' · ⚠ ' + descuadres + ' con descuadre lotes/sistema' : ' · sin descuadres') +
+  var total = 0;
+  almProductos.forEach(function (p) { total += Number(p.sistema) || 0; });
+  $('almMeta').textContent = almProductos.length + ' productos · ' + total + ' unidades/porciones' +
     (almHora ? ' · actualizado ' + almHora : '');
   lista.forEach(function (p) {
-    var sis = Number(p.sistema) || 0, lot = Number(p.lotes) || 0, desc = sis !== lot;
+    var sis = Number(p.sistema) || 0;
     var d = document.createElement('div'); d.className = 'almCard' + (sis === 0 ? ' almCero' : '');
     d.innerHTML = '<div class="fila"><span class="almNom">' + almEsc(p.nombre) + '</span><span class="almCant">' + sis + '</span></div>' +
-      '<div class="almSub">Sistema: <b>' + sis + '</b> · En lotes: ' + lot +
-      (desc ? ' · <span class="almWarn">⚠ no cuadra con el sistema</span>' : '') +
+      '<div class="almSub">Existencia: <b>' + sis + '</b> unidades/porciones' +
       (sis === 0 ? ' · <span class="almWarn">sin existencia</span>' : '') + '</div>';
     l.appendChild(d);
   });
@@ -310,17 +308,15 @@ var almFocoPrevio = null;
 function pintarAlmacenFlotante() {
   var q = $('almFBuscar').value.trim().toLowerCase(), l = $('almFLista'); l.innerHTML = '';
   var lista = almProductos.filter(function (p) { return !q || String(p.nombre).toLowerCase().indexOf(q) !== -1; });
-  var total = 0, descuadres = 0;
-  almProductos.forEach(function (p) { total += Number(p.sistema) || 0; if (Number(p.sistema) !== Number(p.lotes)) descuadres++; });
-  $('almFMeta').textContent = almProductos.length + ' productos · ' + total + ' piezas en sistema' +
-    (descuadres ? ' · ⚠ ' + descuadres + ' con descuadre lotes/sistema' : ' · sin descuadres') +
+  var total = 0;
+  almProductos.forEach(function (p) { total += Number(p.sistema) || 0; });
+  $('almFMeta').textContent = almProductos.length + ' productos · ' + total + ' unidades/porciones' +
     (almHora ? ' · actualizado ' + almHora : '');
   lista.forEach(function (p) {
-    var sis = Number(p.sistema) || 0, lot = Number(p.lotes) || 0, desc = sis !== lot;
+    var sis = Number(p.sistema) || 0;
     var d = document.createElement('div'); d.className = 'almCard' + (sis === 0 ? ' almCero' : '');
     d.innerHTML = '<div class="fila"><span class="almNom">' + almEsc(p.nombre) + '</span><span class="almCant">' + sis + '</span></div>' +
-      '<div class="almSub">Sistema: <b>' + sis + '</b> · En lotes: ' + lot +
-      (desc ? ' · <span class="almWarn">⚠ no cuadra con el sistema</span>' : '') +
+      '<div class="almSub">Existencia: <b>' + sis + '</b> unidades/porciones' +
       (sis === 0 ? ' · <span class="almWarn">sin existencia</span>' : '') + '</div>';
     l.appendChild(d);
   });
