@@ -117,7 +117,7 @@
     <option>Amigos</option><option>Familia</option><option>Social Orgánico</option>
     <option>Social Paid</option><option>Otro</option><option>N/A</option>
   </select>
-  <button class="sec" onclick="clienteNuevo()">🆕 Cliente nuevo / limpiar cliente</button>
+  <div class="chk"><input id="esMayoreo" type="checkbox"><label for="esMayoreo" style="margin:0;font-weight:normal">Tipo de cliente: <b>Mayoreo</b></label></div>   <div class="chk"><input id="solicitaFactura" type="checkbox"><label for="solicitaFactura" style="margin:0;font-weight:normal">Solicita factura</label></div>   <button class="sec" onclick="clienteNuevo()">🆕 Cliente nuevo / limpiar cliente</button>
 </div>
 
 <hr>
@@ -339,7 +339,7 @@ function datosBorrador() {
     envioCliente: $('envioCliente').value, costoEntrega: $('costoEntrega').value, comision: $('comision').value,
     direccionEntrega: $('direccionEntrega').value, horaSalida: $('horaSalida').value, horaPrometida: $('horaPrometida').value,
     estadoPedido: $('estadoPedido').value, estadoPago: $('estadoPago').value, incidencia: $('incidencia').value, formaPago: $('formaPago').value,
-    carrito: carrito.map(function (i) { return { producto: i.producto, cantidad: i.cantidad, tipo: i.tipo || '', manual: i.manual === undefined ? '' : i.manual }; })
+    esMayoreo: $('esMayoreo').checked, solicitaFacturaChk: $('solicitaFactura').checked, carrito: carrito.map(function (i) { return { producto: i.producto, cantidad: i.cantidad, tipo: i.tipo || '', manual: i.manual === undefined ? '' : i.manual }; })
   };
 }
 function contarBorradores() {
@@ -405,7 +405,7 @@ function aplicarBorrador(b) {
   envioManual = !!d.envioManual; costoManual = !!d.costoManual;
   $('envioCliente').value = d.envioCliente === undefined ? '' : d.envioCliente; $('costoEntrega').value = d.costoEntrega || ''; $('comision').value = d.comision || '';
   $('direccionEntrega').value = d.direccionEntrega || ''; $('horaSalida').value = d.horaSalida || ''; $('horaPrometida').value = d.horaPrometida || '';
-  if (d.estadoPedido) $('estadoPedido').value = d.estadoPedido;
+  $('esMayoreo').checked = !!d.esMayoreo; $('solicitaFactura').checked = !!d.solicitaFacturaChk; if (d.estadoPedido) $('estadoPedido').value = d.estadoPedido;
   if (d.estadoPago) $('estadoPago').value = d.estadoPago;
   if (d.incidencia) $('incidencia').value = d.incidencia;
   $('formaPago').value = d.formaPago || ''; actualizarMotivo();
@@ -622,7 +622,7 @@ function guardar() {
     costoEntrega: $('costoEntrega').value, comision: $('comision').value, horaPrometida: $('horaPrometida').value,
     estadoPedido: $('estadoPedido').value, estadoPago: $('estadoPago').value,
     horaSalida: $('horaSalida').value, correo: $('correo').value.trim(), direccionEntrega: $('direccionEntrega').value.trim(),
-    incidencia: $('incidencia').value, motivoCancelacion: $('motivoCancelacion').value
+    incidencia: $('incidencia').value, motivoCancelacion: $('motivoCancelacion').value, tipoCliente: $('esMayoreo').checked ? 'Mayoreo' : '', solicitaFactura: $('solicitaFactura').checked ? 'Sí' : 'No'
   };
   if (!carrito.length) { msg('estado', 'Agrega al menos un producto.', 'error'); return; }
   if (!ing && !datos.nombre.trim()) { msg('estado', 'Escribe el nombre del cliente.', 'error'); return; }
@@ -758,7 +758,7 @@ function terminarTicket(texto) {
 
 function limpiarTodo() {
   $('concepto').value = 'Venta'; $('bloqueCliente').className = ''; $('bloqueTipo').className = ''; $('bloqueBorradores').className = '';
-  clienteNuevo(); $('estadoCliente').style.display = 'none';
+  clienteNuevo(); $('esMayoreo').checked = false; $('solicitaFactura').checked = false; $('estadoCliente').style.display = 'none';
   borradorActual = null; $('estadoBorrador').style.display = 'none'; $('panelBorradores').className = 'oculto tk';
   $('producto').value = ''; $('cantidad').value = '1'; $('tipo').value = ''; $('manual').value = ''; $('bloqueManual').className = 'oculto';
   $('formaPago').value = ''; carrito = []; $('estado').style.display = 'none';
