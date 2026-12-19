@@ -138,7 +138,7 @@
       var resp = await fetch(PUSH_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'registrarPushToken', tokenFCM: token, dispositivo: dispositivo(), usuario: usuarioActual(), usuarioId: (s.usuario && s.usuario.id) || '', correo: (s.usuario && s.usuario.correo) || '', sesion: s.token })
+        body: JSON.stringify({ action: 'registrarPushToken', tokenFCM: token, dispositivo: dispositivo(), usuario_id: (function(){ var s = sesionDatos(); return (s && s.usuario && (s.usuario.id || s.usuario.usuario_id)) || ''; })(), correo: (function(){ var s = sesionDatos(); return (s && s.usuario && s.usuario.correo) || ''; })(), rol: (function(){ var s = sesionDatos(); return (s && s.usuario && s.usuario.rol) || ''; })(), usuario: usuarioActual(), usuarioId: (s.usuario && s.usuario.id) || '', correo: (s.usuario && s.usuario.correo) || '', sesion: s.token })
       });
       var j = await resp.json().catch(function () { return null; });
       if (j && j.ok) {
