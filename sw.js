@@ -10,7 +10,7 @@
      el push verdadero con la app cerrada requiere un servidor push (VAPID/FCM),
      para lo que ya queda el manejador 'push' de abajo.
    Las llamadas a la API (POST a otro origen) nunca pasan por la caché. */
-var CACHE = 'bonta-pdv-v4-mayoreo-factura';
+var CACHE = 'bonta-pdv-v5-mayoreo-empresa-clientes';
 var SHELL = [
   './',
   './index.html',
