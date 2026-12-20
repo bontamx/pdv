@@ -97,7 +97,7 @@
         <input id="nombre" type="text" autocomplete="off" placeholder="Escribe para buscar o crear">
         <div id="sugNom" class="sug"></div>
       </div></div>
-    <div><label for="apellido">Apellido(s)</label><input id="apellido" type="text" autocomplete="off" placeholder="Apellidos"></div>
+    <div><label for="apellido">Apellido(s)</label><input id="apellido" type="text" autocomplete="off" placeholder="Apellidos"></div></div><div id="datosMayoreo" class="oculto"><label for="empresa">Nombre de la empresa / restaurante *</label><input id="empresa" autocomplete="off" placeholder="Ej. Restaurante La Cocina"><label for="contacto">Contacto (opcional)</label><input id="contacto" autocomplete="off" placeholder="Persona de contacto"><div class="fila"><div><label for="rfc">RFC (opcional)</label><input id="rfc" autocomplete="off" placeholder="RFC"></div><div><label for="datosFiscales">Datos fiscales (opcional)</label><input id="datosFiscales" autocomplete="off" placeholder="Razón social / uso CFDI"></div></div>
   </div>
 
   <div id="estadoCliente" class="estado"></div>
@@ -612,7 +612,7 @@ function render() {
 }
 
 /* ---------- guardar ---------- */
-function alternarMayoreo() { var m = $('esMayoreo').checked; $('datosPersona').classList.toggle('oculto', m); $('datosMayoreo').classList.toggle('oculto', !m); } function guardar() { if ($('esMayoreo').checked && !$('empresa').value.trim()) { alert('Escribe el nombre de la empresa / restaurante.'); $('empresa').focus(); return; }
+function alternarMayoreo() { var m = $('esMayoreo').checked; $('nombre').closest('.fila').classList.toggle('oculto', m); $('datosMayoreo').classList.toggle('oculto', !m); } function guardar() { if ($('esMayoreo').checked && !$('empresa').value.trim()) { alert('Escribe el nombre de la empresa / restaurante.'); $('empresa').focus(); return; }
   var ing = esIngreso();
   var datos = {
     concepto: $('concepto').value, telefono: $('telefono').value, sinTelefono: $('sinTel').checked,
