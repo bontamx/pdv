@@ -334,7 +334,7 @@ function datosBorrador() {
                           direccion: clienteSel.direccion, correo: clienteSel.correo, canal: clienteSel.canal, cp: clienteSel.cp } : null;
   return {
     clienteSel: cs, forzarNuevo: forzarNuevo, envioManual: envioManual, costoManual: costoManual,
-    nombre: $('nombre').value, apellido: $('apellido').value, direccion: $('direccion').value, correo: $('correo').value, canal: $('canal').value,
+    nombre: $('esMayoreo').checked ? $('empresa').value : $('nombre').value, apellido: $('esMayoreo').checked ? $('contacto').value : $('apellido').value, empresa: $('esMayoreo').checked ? $('empresa').value : '', contacto: $('esMayoreo').checked ? $('contacto').value : '', rfc: $('esMayoreo').checked ? $('rfc').value : '', datosFiscales: $('esMayoreo').checked ? $('datosFiscales').value : '', direccion: $('direccion').value, correo: $('correo').value, canal: $('canal').value,
     cp: $('cp').value.trim(), fuente: $('fuente').value, plataforma: $('plataforma').value, campana: $('campana').value,
     envioCliente: $('envioCliente').value, costoEntrega: $('costoEntrega').value, comision: $('comision').value,
     direccionEntrega: $('direccionEntrega').value, horaSalida: $('horaSalida').value, horaPrometida: $('horaPrometida').value,
@@ -612,11 +612,11 @@ function render() {
 }
 
 /* ---------- guardar ---------- */
-function guardar() {
+function alternarMayoreo() { var m = $('esMayoreo').checked; $('datosPersona').classList.toggle('oculto', m); $('datosMayoreo').classList.toggle('oculto', !m); } function guardar() { if ($('esMayoreo').checked && !$('empresa').value.trim()) { alert('Escribe el nombre de la empresa / restaurante.'); $('empresa').focus(); return; }
   var ing = esIngreso();
   var datos = {
     concepto: $('concepto').value, telefono: $('telefono').value, sinTelefono: $('sinTel').checked,
-    nombre: $('nombre').value, apellido: $('apellido').value, idExistente: clienteSel ? clienteSel.id : '', direccion: $('direccion').value,
+    nombre: $('esMayoreo').checked ? $('empresa').value : $('nombre').value, apellido: $('esMayoreo').checked ? $('contacto').value : $('apellido').value, empresa: $('esMayoreo').checked ? $('empresa').value : '', contacto: $('esMayoreo').checked ? $('contacto').value : '', rfc: $('esMayoreo').checked ? $('rfc').value : '', datosFiscales: $('esMayoreo').checked ? $('datosFiscales').value : '', idExistente: clienteSel ? clienteSel.id : '', direccion: $('direccion').value,
     canal: $('canal').value, formaPago: $('formaPago').value, carrito: carrito, forzarNuevo: forzarNuevo,
     cp: $('cp').value.trim(), fuente: $('fuente').value, plataforma: $('plataforma').value, campana: $('campana').value,
     costoEntrega: $('costoEntrega').value, comision: $('comision').value, horaPrometida: $('horaPrometida').value,
@@ -626,7 +626,7 @@ function guardar() {
   };
   if (!carrito.length) { msg('estado', 'Agrega al menos un producto.', 'error'); return; }
   if (!ing && !datos.nombre.trim()) { msg('estado', 'Escribe el nombre del cliente.', 'error'); return; }
-  if (!ing && !datos.apellido.trim()) {
+  if (!ing && !datos.apellido.trim() && !datos.empresa) {
     if (!clienteSel) { msg('estado', 'Escribe el apellido del cliente.', 'error'); return; }
     delete datos.apellido;                          // cliente existente que aún no está separado: el sistema lo separa solo
   }
