@@ -42,7 +42,7 @@
 </style>
 </head>
 <body>
-<h2>📇 Clientes</h2>
+<h2>📇 Listado de clientes</h2>
 <div id="aviso" class="aviso"></div>
 
 <section id="vBuscar">
@@ -54,7 +54,7 @@
 <section id="vEditar" class="oculto">
   <div id="notaSoloVer" class="aviso info">Solo puedes consultar a este cliente. Para editar necesitas permiso de administración.</div>
   <label for="eId">ID</label><input id="eId" readonly>
-  <label for="eNombre">Nombre</label><input id="eNombre" type="text" autocomplete="off">
+  <label for="eNombre">Nombre</label><input id="eNombre" type="text" autocomplete="off"><label for="eEmpresa">Empresa / restaurante (mayoreo)</label><input id="eEmpresa" type="text" autocomplete="off"><label for="eContacto">Contacto (opcional)</label><input id="eContacto" type="text" autocomplete="off"><label for="eRfc">RFC (opcional)</label><input id="eRfc" type="text" autocomplete="off"><label for="eDatosFiscales">Datos fiscales (opcional)</label><input id="eDatosFiscales" type="text" autocomplete="off">
   <label for="eTel">Teléfono (10 dígitos)</label><input id="eTel" type="text" inputmode="numeric" autocomplete="off">
   <div class="chk"><input id="eSinTel" type="checkbox"><label for="eSinTel" style="margin:0;font-weight:normal">Sin teléfono</label></div>
   <label for="eDir">Dirección</label><textarea id="eDir"></textarea>
@@ -86,7 +86,7 @@ function pintarLista() {
   if (!clientes.length) { l.innerHTML = '<div class="card" style="cursor:default">No encontré clientes con esa búsqueda.</div>'; return; }
   clientes.forEach(function (c) {
     var d = document.createElement('div'); d.className = 'card';
-    d.innerHTML = '<div class="nom">' + esc(c.nombre) + '</div><div class="sub">' + esc(c.id) + ' · ' + esc(c.telefono || 'sin teléfono') + (c.cp ? ' · C.P. ' + esc(c.cp) : '') + '<br>' + esc(c.direccion || 'sin dirección') + '</div>';
+    d.innerHTML = '<div class="nom">' + esc(c.nombre) + '</div><div class="sub">' + esc(c.id) + ' · ' + esc(c.telefono || 'sin teléfono') + (c.cp ? ' · C.P. ' + esc(c.cp) : '') + '<br>' + esc(c.direccion || 'sin dirección') + (c.empresa ? '<br>🏢 ' + esc(c.empresa) + (c.contacto ? ' · ' + esc(c.contacto) : '') + (c.rfc ? ' · RFC ' + esc(c.rfc) : '') : '') + '</div>';
     d.addEventListener('click', function () { abrir(c); });
     l.appendChild(d);
   });
@@ -113,7 +113,7 @@ $('bVolver').addEventListener('click', function () { $('vEditar').className = 'o
 
 $('bGuardar').addEventListener('click', function () {
   var sinTel = $('eSinTel').checked;
-  var datos = { id: actual.id, nombre: $('eNombre').value, telefono: $('eTel').value, sinTelefono: sinTel, direccion: $('eDir').value, cp: $('eCp').value, canal: $('eCanal').value, correo: $('eCorreo').value, notas: $('eNotas').value };
+  var datos = { id: actual.id, nombre: $('eEmpresa').value.trim() ? $('eEmpresa').value : $('eNombre').value, empresa: $('eEmpresa').value, contacto: $('eContacto').value, rfc: $('eRfc').value, datosFiscales: $('eDatosFiscales').value, telefono: $('eTel').value, sinTelefono: sinTel, direccion: $('eDir').value, cp: $('eCp').value, canal: $('eCanal').value, correo: $('eCorreo').value, notas: $('eNotas').value };
   if (!datos.nombre.trim()) { aviso('Escribe el nombre del cliente.', 'error'); return; }
   if (!sinTel && !/^\d{10}$/.test(datos.telefono.replace(/\D/g, '').replace(/^521?(?=\d{10}$)/, ''))) { aviso('El teléfono debe tener 10 dígitos (o marca «Sin teléfono»).', 'error'); return; }
   $('bGuardar').disabled = true; aviso('⏳ Guardando...', 'info');
