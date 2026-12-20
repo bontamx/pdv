@@ -46,9 +46,9 @@
 <div id="aviso" class="aviso"></div>
 
 <section id="vBuscar">
-  <input id="q" type="search" placeholder="Teléfono, nombre o ID (CL-0008)..." autocomplete="off">
+  <input id="q" type="search" placeholder="Buscar por nombre, apellido, empresa, contacto, teléfono, dirección, colonia, C.P., RFC o correo…" autocomplete="off">
   <div id="info" class="sub" style="margin-top:8px"></div>
-  <div id="lista"></div>
+  <div id="lista"></div><div id="paginacion" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px"><button class="gris" id="bAnterior" style="width:auto">← Anterior</button><span id="infoPagina" class="sub" style="text-align:center"></span><button class="gris" id="bSiguiente" style="width:auto">Siguiente →</button></div>
 </section>
 
 <section id="vEditar" class="oculto">
@@ -70,28 +70,28 @@
 
 <script>
 var $ = function (id) { return document.getElementById(id); };
-var clientes = [], canales = [], puedeEditar = false, actual = null, timer = null;
+var clientes = [], canales = [], puedeEditar = false, actual = null, timer = null, pagina = 0, POR_PAGINA = 15;
 function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function aviso(t, tipo) { var a = $('aviso'); if (!t) { a.style.display = 'none'; return; } a.className = 'aviso ' + tipo; a.innerHTML = t; a.style.display = 'block'; try { window.scrollTo(0, 0); } catch (e) {} }
 
-function buscar() {
+function buscar() { pagina = 0;
   google.script.run.withSuccessHandler(function (d) {
     clientes = d.clientes || []; canales = d.canales || []; puedeEditar = !!d.puedeEditar;
-    $('info').textContent = $('q').value.trim() ? clientes.length + ' resultado(s) de ' + d.total + ' clientes' : 'Mostrando los ' + clientes.length + ' más recientes de ' + d.total + ' clientes';
+    $('info').textContent = $('q').value.trim() ? clientes.length + ' resultado(s) de ' + d.total + ' clientes' : d.total + ' clientes en total';
     pintarLista();
   }).withFailureHandler(function (e) { aviso('❌ ' + esc(e.message), 'error'); }).clientesBuscarApp($('q').value);
 }
 function pintarLista() {
   var l = $('lista'); l.innerHTML = '';
-  if (!clientes.length) { l.innerHTML = '<div class="card" style="cursor:default">No encontré clientes con esa búsqueda.</div>'; return; }
-  clientes.forEach(function (c) {
+  if (!clientes.length) { l.innerHTML = '<div class="card" style="cursor:default">No encontré clientes con esa búsqueda.</div>'; $('infoPagina').textContent = ''; $('bAnterior').disabled = true; $('bSiguiente').disabled = true; return; }
+  var totalPaginas = Math.max(1, Math.ceil(clientes.length / POR_PAGINA)); if (pagina >= totalPaginas) pagina = totalPaginas - 1; if (pagina < 0) pagina = 0; var desde = pagina * POR_PAGINA; $('infoPagina').textContent = clientes.length ? ('Página ' + (pagina + 1) + ' de ' + totalPaginas + ' · mostrando ' + (desde + 1) + '–' + Math.min(desde + POR_PAGINA, clientes.length) + ' de ' + clientes.length) : ''; $('bAnterior').disabled = pagina <= 0; $('bSiguiente').disabled = pagina >= totalPaginas - 1; clientes.slice(desde, desde + POR_PAGINA).forEach(function (c) {
     var d = document.createElement('div'); d.className = 'card';
     d.innerHTML = '<div class="nom">' + esc(c.nombre) + '</div><div class="sub">' + esc(c.id) + ' · ' + esc(c.telefono || 'sin teléfono') + (c.cp ? ' · C.P. ' + esc(c.cp) : '') + '<br>' + esc(c.direccion || 'sin dirección') + (c.empresa ? '<br>🏢 ' + esc(c.empresa) + (c.contacto ? ' · ' + esc(c.contacto) : '') + (c.rfc ? ' · RFC ' + esc(c.rfc) : '') : '') + '</div>';
     d.addEventListener('click', function () { abrir(c); });
     l.appendChild(d);
   });
 }
-$('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(buscar, 350); });
+$('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(buscar, 350); }); $('bAnterior').addEventListener('click', function () { if (pagina > 0) { pagina--; pintarLista(); } }); $('bSiguiente').addEventListener('click', function () { pagina++; pintarLista(); });
 
 function abrir(c) {
   actual = c; aviso('');
@@ -100,7 +100,7 @@ function abrir(c) {
   var lista = canales.slice(); if (c.canal && lista.indexOf(c.canal) === -1) lista.push(c.canal);
   lista.forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; s.appendChild(o); });
   s.value = c.canal; $('eCorreo').value = c.correo; $('eNotas').value = c.notas; $('eFuente').value = c.fuente;
-  ['eNombre', 'eTel', 'eSinTel', 'eDir', 'eCp', 'eCanal', 'eCorreo', 'eNotas'].forEach(function (i) { $(i).disabled = !puedeEditar; });
+  ['eNombre', 'eEmpresa', 'eContacto', 'eRfc', 'eDatosFiscales', 'eTel', 'eSinTel', 'eDir', 'eCp', 'eCanal', 'eCorreo', 'eNotas'].forEach(function (i) { $(i).disabled = !puedeEditar; });
   $('bGuardar').style.display = puedeEditar ? 'block' : 'none'; $('notaSoloVer').style.display = puedeEditar ? 'none' : 'block';
   $('hist').innerHTML = 'Cargando...';
   $('vBuscar').className = 'oculto'; $('vEditar').className = '';
