@@ -463,14 +463,14 @@ window.addEventListener('pageshow', function (e) { if (!e.persisted) return; var
   var cont = document.createElement('div'); cont.id = 'resumen'; cont.className = 'oculto';
   cont.innerHTML =
     '<div class="rGrid">' +
-      '<div class="rCard"><small>Ventas de hoy</small><b id="rHoy">—</b><i id="rHoyN"></i></div>' +
-      '<div class="rCard"><small id="rMesT">Ventas del mes</small><b id="rMes">—</b><i id="rMesN"></i></div>' +
+      '<div class="rCard"><small>Cobrado hoy</small><b id="rHoy">—</b><i id="rHoyN"></i></div>' +
+      '<div class="rCard"><small id="rMesT">Cobrado del mes</small><b id="rMes">—</b><i id="rMesN"></i></div>' +
       '<div class="rCard rCobrar"><small>Por cobrar</small><b id="rCobrar">—</b><i id="rCobrarN"></i></div>' +
     '</div>' +
     '<button id="rRefrescar" type="button">↻ Actualizar</button>' +
     '<div id="rMsg"></div>' +
     '<div class="rTit" id="rPendTit">Cobros pendientes</div><div id="rPend"></div>' +
-    '<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:bold;font-size:14px">Cobros recientes (corregir un pago)</summary><div id="rReci"></div></details>';
+    '<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:bold;font-size:14px">Movimientos de caja — cobrados (corregir un pago)</summary><div id="rReci"></div></details>';
   var menu = $('iMenu'); menu.parentNode.insertBefore(cont, menu);
 
   function msg(t, tipo) {
@@ -485,7 +485,7 @@ window.addEventListener('pageshow', function (e) { if (!e.persisted) return; var
   function pintar() {
     var d = datos; if (!d) return;
     $('rHoy').textContent = dinero(d.hoy.ventas); $('rHoyN').textContent = d.hoy.pedidos + ' pedido(s)';
-    $('rMesT').textContent = 'Ventas de ' + d.mes.texto.split(' ')[0]; $('rMes').textContent = dinero(d.mes.ventas); $('rMesN').textContent = d.mes.pedidos + ' pedido(s)';
+    $('rMesT').textContent = 'Cobrado de ' + d.mes.texto.split(' ')[0]; $('rMes').textContent = dinero(d.mes.ventas); $('rMesN').textContent = d.mes.pedidos + ' pedido(s)';
     $('rCobrar').textContent = dinero(d.porCobrar.total);
     $('rCobrarN').textContent = d.porCobrar.pedidos + ' pedido(s)' + (d.porCobrar.entregado > 0 ? ' · ' + dinero(d.porCobrar.entregado) + ' ya entregado' : '');
     $('rPendTit').textContent = 'Cobros pendientes (' + d.porCobrar.pedidos + ')';
