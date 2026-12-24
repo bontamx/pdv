@@ -251,8 +251,9 @@ function llenar(id, lista, def) {
   (lista || []).forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; s.appendChild(o); });
   if (def) s.value = def;
 }
+function normCP(v) { v = String(v == null ? '' : v).replace(/\D/g, ''); return v.length === 4 ? '0' + v : v; }
 function infoCP() {
-  var v = $('cp').value.trim(), e = $('infoCP');
+  var v = normCP($('cp').value), e = $('infoCP'); if (v && $('cp').value.trim() !== v) $('cp').value = v;
   if (!v) { e.style.display = 'none'; return; }
   e.style.display = 'block';
   var z = zonas[v];
@@ -275,7 +276,7 @@ document.addEventListener('DOMContentLoaded', function () {
   $('formaPago').addEventListener('change', function () { $('estadoPago').value = $('formaPago').value === 'Pendiente' ? 'Pendiente' : 'Pagado'; });
   msg('estado', '⏳ Cargando listas...', 'info');
   google.script.run.withSuccessHandler(function (z) {
-    zonas = {}; (z.zonas || []).forEach(function (x) { zonas[x.cp] = x; });
+    zonas = {}; (z.zonas || []).forEach(function (x) { zonas[normCP(x.cp)] = x; });
     reglasEnvio = { subsidio: Number(z.subsidio) || 0, pastasGratis: Number(z.pastasGratis) || 2 };
     infoCP(); render();
   }).withFailureHandler(function () { /* sin zonas instaladas: el envío se captura a mano, como antes */ }).obtenerZonasEnvio();
@@ -296,7 +297,7 @@ document.addEventListener('DOMContentLoaded', function () {
     llenar('estadoPedido', L.estadosPedido, 'Confirmado'); llenar('estadoPago', L.estadosPago, 'Pagado');
     llenar('incidencia', L.incidencias, 'Ninguna'); llenar('motivoCancelacion', L.motivos, '');
     cps = {}; var dl = $('listaCP'); dl.innerHTML = '';
-    (L.cps || []).forEach(function (x) { cps[x.cp] = x.cobertura; var o = document.createElement('option'); o.value = x.cp; o.label = x.cobertura; dl.appendChild(o); });
+    (L.cps || []).forEach(function (x) { var cpN = normCP(x.cp); cps[cpN] = x.cobertura; var o = document.createElement('option'); o.value = cpN; o.label = x.cobertura; dl.appendChild(o); });
     msg('estado', '✓ Formulario listo.', 'ok');
     render();
     cargarExistencias(); contarBorradores();
@@ -331,11 +332,11 @@ function infoExist() {
 /* ---------- borradores ---------- */
 function datosBorrador() {
   var cs = clienteSel ? { id: clienteSel.id, nombre: clienteSel.nombre, nombrePila: clienteSel.nombrePila, apellido: clienteSel.apellido, telefono: clienteSel.telefono,
-                          direccion: clienteSel.direccion, correo: clienteSel.correo, canal: clienteSel.canal, cp: clienteSel.cp } : null;
+                          direccion: clienteSel.direccion, correo: clienteSel.correo, canal: clienteSel.canal, cp: normCP(clienteSel.cp) } : null;
   return {
     clienteSel: cs, forzarNuevo: forzarNuevo, envioManual: envioManual, costoManual: costoManual,
     nombre: $('esMayoreo').checked ? $('empresa').value : $('nombre').value, apellido: $('esMayoreo').checked ? $('contacto').value : $('apellido').value, empresa: $('esMayoreo').checked ? $('empresa').value : '', contacto: $('esMayoreo').checked ? $('contacto').value : '', rfc: $('esMayoreo').checked ? $('rfc').value : '', datosFiscales: $('esMayoreo').checked ? $('datosFiscales').value : '', direccion: $('direccion').value, correo: $('correo').value, canal: $('canal').value,
-    cp: $('cp').value.trim(), fuente: $('fuente').value, plataforma: $('plataforma').value, campana: $('campana').value,
+    cp: normCP($('cp').value), fuente: $('fuente').value, plataforma: $('plataforma').value, campana: $('campana').value,
     envioCliente: $('envioCliente').value, costoEntrega: $('costoEntrega').value, comision: $('comision').value,
     direccionEntrega: $('direccionEntrega').value, horaSalida: $('horaSalida').value, horaPrometida: $('horaPrometida').value,
     estadoPedido: $('estadoPedido').value, estadoPago: $('estadoPago').value, incidencia: $('incidencia').value, formaPago: $('formaPago').value,
@@ -350,7 +351,7 @@ function guardarBorrador() {
   if (esIngreso()) return;
   var tel = $('telefono').value.replace(/\D/g, '');
   if ($('sinTel').checked || tel.length !== 10) { msg('estadoBorrador', 'Un borrador necesita el teléfono de 10 dígitos.', 'error'); return; }
-  var cp = $('cp').value.trim(), motivo = !cp ? 'Falta C.P.' : (!zonas[cp] ? 'C.P. fuera de lista' : '');
+  var cp = normCP($('cp').value), motivo = !cp ? 'Falta C.P.' : (!zonas[cp] ? 'C.P. fuera de lista' : '');
   var b = { id: borradorActual ? borradorActual.id : '', version: borradorActual ? borradorActual.version : 0, telefono: tel,
             nombre: ($('nombre').value + ' ' + $('apellido').value).replace(/\s+/g, ' ').trim(), motivo: motivo, datos: datosBorrador() };
   $('btnGuardarBorrador').disabled = true; msg('estadoBorrador', '💾 Guardando borrador...', 'info');
@@ -400,7 +401,7 @@ function aplicarBorrador(b) {
   clienteSel = d.clienteSel || null; forzarNuevo = !!d.forzarNuevo;
   $('telefono').value = b.telefono || ''; $('nombre').value = d.nombre || ''; $('apellido').value = d.apellido || '';
   $('idCliente').value = clienteSel ? clienteSel.id : ''; $('direccion').value = d.direccion || ''; $('correo').value = d.correo || ''; $('canal').value = d.canal || '';
-  $('cp').value = d.cp || ''; infoCP(); actualizarLead();
+  $('cp').value = normCP(d.cp); infoCP(); actualizarLead();
   $('fuente').value = d.fuente || ''; $('plataforma').value = d.plataforma || ''; $('campana').value = d.campana || '';
   envioManual = !!d.envioManual; costoManual = !!d.costoManual;
   $('envioCliente').value = d.envioCliente === undefined ? '' : d.envioCliente; $('costoEntrega').value = d.costoEntrega || ''; $('comision').value = d.comision || '';
@@ -466,7 +467,7 @@ function elegir(c) {
   clienteSel = c; forzarNuevo = false;
   $('telefono').value = c.telefono || ''; $('nombre').value = c.nombrePila || c.nombre; $('apellido').value = c.apellido || ''; $('idCliente').value = c.id;
   $('direccion').value = c.direccion || ''; $('correo').value = c.correo || ''; $('canal').value = c.canal || '';
-  $('cp').value = c.cp || ''; envioManual = false; costoManual = false; infoCP(); actualizarLead(); actualizarEntrega();
+  $('cp').value = normCP(c.cp); envioManual = false; costoManual = false; infoCP(); actualizarLead(); actualizarEntrega();
   $('sinTel').checked = !c.telefono;
   $('sugTel').style.display = 'none'; $('sugNom').style.display = 'none';
   msg('estadoCliente', '✓ Cliente existente: ' + esc(c.nombre) + ' · ' + esc(c.id), 'ok');
@@ -564,7 +565,7 @@ function contarPastas() { var n = 0; carrito.forEach(function (i) { if (i.tipo !
 function aplicarEnvioAuto() {
   var info = $('infoEnvio');
   if (!info) return;
-  var z = esIngreso() ? null : zonas[$('cp').value.trim()];
+  var z = esIngreso() ? null : zonas[normCP($('cp').value)];
   if (!z) { info.style.display = 'none'; return; }
   var base = z.costo, n = contarPastas(), cliente, txt;
   if (n >= reglasEnvio.pastasGratis) { cliente = 0; txt = '🎉 Promo: ' + n + ' pastas → el envío corre por cuenta de Bonta (' + dinero(base) + ').'; }
@@ -618,7 +619,7 @@ function alternarMayoreo() { var m = $('esMayoreo').checked; $('nombre').closest
     concepto: $('concepto').value, telefono: $('telefono').value, sinTelefono: $('sinTel').checked,
     nombre: $('esMayoreo').checked ? $('empresa').value : $('nombre').value, apellido: $('esMayoreo').checked ? $('contacto').value : $('apellido').value, empresa: $('esMayoreo').checked ? $('empresa').value : '', contacto: $('esMayoreo').checked ? $('contacto').value : '', rfc: $('esMayoreo').checked ? $('rfc').value : '', datosFiscales: $('esMayoreo').checked ? $('datosFiscales').value : '', idExistente: clienteSel ? clienteSel.id : '', direccion: $('direccion').value,
     canal: $('canal').value, formaPago: $('formaPago').value, carrito: carrito, forzarNuevo: forzarNuevo,
-    cp: $('cp').value.trim(), fuente: $('fuente').value, plataforma: $('plataforma').value, campana: $('campana').value,
+    cp: normCP($('cp').value), fuente: $('fuente').value, plataforma: $('plataforma').value, campana: $('campana').value,
     costoEntrega: $('costoEntrega').value, comision: $('comision').value, horaPrometida: $('horaPrometida').value,
     estadoPedido: $('estadoPedido').value, estadoPago: $('estadoPago').value,
     horaSalida: $('horaSalida').value, correo: $('correo').value.trim(), direccionEntrega: $('direccionEntrega').value.trim(),
@@ -819,7 +820,7 @@ function limpiarTodo() {
   aplicarEnvioAuto = function () {
     envioOrig();
     if (!window.hermanosActiva()) return;
-    var info = $('infoEnvio'), z = zonas[$('cp').value.trim()];
+    var info = $('infoEnvio'), z = zonas[normCP($('cp').value)];
     if (!envioManual) $('envioCliente').value = 0;
     if (z && !costoManual) $('costoEntrega').value = z.costo;
     info.className = 'estado ok'; info.style.display = 'block';

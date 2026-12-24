@@ -171,10 +171,43 @@
       }
     }, 500);
   }
+  // Evita que Chrome/Android borre datos del sitio (y con eso la
+  // suscripcion push) por falta de uso o presion de almacenamiento.
+  function pedirPersistencia() {
+    try {
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persisted().then(function (ya) {
+          if (!ya) return navigator.storage.persist();
+        }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  // Si el permiso cambia o la app vuelve a primer plano, re-registrar:
+  // token rotado se cura solo sin que el usuario toque el boton.
+  function vigilarPermiso() {
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: 'notifications' }).then(function (st) {
+          st.onchange = function () {
+            actualizarBoton();
+            if (st.state === 'granted') { pedirPersistencia(); registrarToken(); }
+          };
+        }).catch(function () {});
+      }
+    } catch (e) {}
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+        var s = sesionDatos();
+        if (s && s.token) registrarToken();
+      }
+    });
+  }
   function alCargar() {
     var b = document.getElementById('bNotificaciones');
     if (b && !b.__bontaPush) { b.__bontaPush = true; b.addEventListener('click', alTocarBoton); }
     actualizarBoton();
+    pedirPersistencia();
+    vigilarPermiso();
     var s = sesionDatos();
     if ('Notification' in window && Notification.permission === 'granted' && s && s.token) {
       try { obtenerMessaging(); } catch (e) {}
