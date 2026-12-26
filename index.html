@@ -179,7 +179,7 @@ var $ = function (id) { return document.getElementById(id); };
 var CLAVE_SESION = 'bonta_sesion';
 var estado = { token: '', usuario: null, permisos: {}, forzarCambio: false };
 
-function guardarSesion() { try { localStorage.setItem(CLAVE_SESION, JSON.stringify({ token: estado.token, t: Date.now() })); } catch (e) {} }
+function guardarSesion() { try { var u=estado.usuario||{}; localStorage.setItem(CLAVE_SESION, JSON.stringify({ token: estado.token, t: Date.now(), usuario:{id:u.id||u.usuario_id||'',nombre:u.nombre||'',correo:u.correo||'',rol:u.rol||''} })); if(u.correo) localStorage.setItem('bonta_push_identidad', JSON.stringify({id:u.id||u.usuario_id||'',nombre:u.nombre||'',correo:u.correo,rol:u.rol||''})); } catch (e) {} }
 function leerSesion() { try { var s = JSON.parse(localStorage.getItem(CLAVE_SESION) || 'null'); return s && s.token ? s.token : ''; /* la sesión se queda abierta en localStorage hasta cerrar sesión o que el servidor la rechace */ } catch (e) { return ''; } }
 function borrarSesion() { try { localStorage.removeItem(CLAVE_SESION); } catch (e) {} try { if (window.caches) caches.delete('bonta-avisos'); } catch (e) {} estado.token = ''; estado.usuario = null; estado.permisos = {}; }
 
@@ -370,7 +370,7 @@ $('bEntrar').addEventListener('click', function () {
   api('login', { correo: c, password: p }).then(function (r) {
     estado.token = r.token; estado.usuario = r.usuario; estado.permisos = r.permisos || {}; guardarSesion();
     $('lClave').value = '';
-    if (r.debeCambiar) { irACambio(true); $('cActual').value = p; } else irAInicio();
+    if (r.debeCambiar) { irACambio(true); $('cActual').value = p; } else { irAInicio(); if(window.BontaPush) BontaPush.registrarToken(); }
   }).catch(function (e) { aviso(e.message, 'error'); }).then(function () { ocupado($('bEntrar'), false); });
 });
 ['lCorreo', 'lClave'].forEach(function (i) { $(i).addEventListener('keydown', function (e) { if (e.key === 'Enter') $('bEntrar').click(); }); });
@@ -428,7 +428,7 @@ window.addEventListener('pageshow', function (e) { if (!e.persisted) return; var
   var t = leerSesion();
   if (!t) { mostrar('pLogin'); return; }
   estado.token = t;
-  api('yo', {}, t).then(function (r) { estado.usuario = r.usuario; estado.permisos = r.permisos || {}; irAInicio(); })
+  api('yo', {}, t).then(function (r) { estado.usuario = r.usuario; estado.permisos = r.permisos || {}; guardarSesion(); irAInicio(); if(window.BontaPush) BontaPush.registrarToken(); })
     .catch(function (e) { if (!sesionVencida(e)) { mostrar('pLogin'); } });
 })();
 </script>
