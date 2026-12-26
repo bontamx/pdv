@@ -14,7 +14,7 @@
   var VAPID_KEY = 'BLXrLFi83m5iDUOiY8ARb1iaIy-Dunu8nvDq3YE8rKXpmiVGtkYLUuGI_XHiqfbkc3ykdJD_b353M2nf-jEmMhM';
   var PUSH_API_URL = 'https://script.google.com/macros/s/AKfycbzbEJe-kN-B_WdNdz2Wuz7QgJMkWUb5UB5jXNqWaMJtWHjaJTFxm5pmJknXlsMvB73z-w/exec';
   var messaging = null;
-  var registrando = false;
+  var registrando = null; // promesa en curso: toques repetidos esperan la misma, no fallan
   // La sesion del PDV se guarda como JSON {token, usuario:{nombre,correo}}.
   function sesionDatos() {
     try {
@@ -122,9 +122,12 @@
       if (ok) b.textContent = '\uD83D\uDD14 Notificaciones activas (push)';
     }
   }
-  async function registrarToken(forzarNuevo) {
-    if (registrando) return false;
-    registrando = true;
+  function registrarToken(forzarNuevo) {
+    if (registrando) return registrando; // candado: compartir, nunca falso fallo
+    registrando = registrarTokenInterno(forzarNuevo).finally(function(){ registrando = null; });
+    return registrando;
+  }
+  async function registrarTokenInterno(forzarNuevo) {
     try {
       if (!('Notification' in window) || Notification.permission !== 'granted') return false;
       var s = sesionDatos() || {};
@@ -138,6 +141,11 @@
       if (forzarNuevo && m.deleteToken) { try { await m.deleteToken(); } catch (e) {} }
       var token = await m.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
       if (!token) return false;
+      // Idempotente: mismo token+correo ya confirmado por servidor = no reenviar.
+      var huella = token.slice(-24) + '|' + s.usuario.correo;
+      try {
+        if (!forzarNuevo && localStorage.getItem('bonta_push_huella') === huella) { actualizarBoton(); return true; }
+      } catch (e) {}
       var resp = await fetch(PUSH_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -145,7 +153,7 @@
       });
       var j = await resp.json().catch(function () { return null; });
       if (j && j.ok) {
-        try { localStorage.setItem('bonta_push_registrado', new Date().toISOString()); } catch (e) {}
+        try { localStorage.setItem('bonta_push_registrado', new Date().toISOString()); localStorage.setItem('bonta_push_huella', huella); } catch (e) {}
         actualizarBoton();
         return true;
       }
@@ -154,7 +162,7 @@
     } catch (e) {
       console.warn('Push FCM:', e);
       return false;
-    } finally { registrando = false; }
+    }
   }
   window.BontaPush = { activar: registrarToken, registrarToken: registrarToken };
   // El boton ya pide permiso y activa avisos locales (index.html); aqui solo
@@ -165,7 +173,7 @@
       intentos++;
       if ('Notification' in window && Notification.permission === 'granted') {
         clearInterval(t);
-        registrarToken(true).then(function (ok) {
+        registrarToken(false).then(function (ok) {
           if (!ok) alert('Notificaciones activadas en este telefono, pero el registro push no se completo. Revisa tu conexion, inicia sesion y toca de nuevo el boton.');
           actualizarBoton();
         });
