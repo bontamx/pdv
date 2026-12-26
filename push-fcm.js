@@ -122,7 +122,7 @@
       if (ok) b.textContent = '\uD83D\uDD14 Notificaciones activas (push)';
     }
   }
-  async function registrarToken() {
+  async function registrarToken(forzarNuevo) {
     if (registrando) return false;
     registrando = true;
     try {
@@ -135,6 +135,7 @@
       var reg = await navigator.serviceWorker.ready; // SW existente, alcance /pdv/
       try { await reg.update(); } catch (e) {}
       var m = obtenerMessaging();
+      if (forzarNuevo && m.deleteToken) { try { await m.deleteToken(); } catch (e) {} }
       var token = await m.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
       if (!token) return false;
       var resp = await fetch(PUSH_API_URL, {
@@ -164,7 +165,7 @@
       intentos++;
       if ('Notification' in window && Notification.permission === 'granted') {
         clearInterval(t);
-        registrarToken().then(function (ok) {
+        registrarToken(true).then(function (ok) {
           if (!ok) alert('Notificaciones activadas en este telefono, pero el registro push no se completo. Revisa tu conexion, inicia sesion y toca de nuevo el boton.');
           actualizarBoton();
         });

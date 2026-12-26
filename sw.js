@@ -10,7 +10,7 @@
      el push verdadero con la app cerrada requiere un servidor push (VAPID/FCM),
      para lo que ya queda el manejador 'push' de abajo.
    Las llamadas a la API (POST a otro origen) nunca pasan por la caché. */
-var CACHE = 'bonta-pdv-v6-clientes-paginacion';
+var CACHE = 'bonta-pdv-v7-push-cerrada';
 var SHELL = [
   './',
   './index.html',
@@ -91,7 +91,7 @@ self.addEventListener('notificationclick', function (e) {
    manda {title, body, tag, url} y aquí se muestra igual que los avisos locales. */
 self.addEventListener('push', function (e) {
   var datos = {};
-  try { datos = e.data ? e.data.json() : {}; } catch (x) { datos = { body: e.data ? e.data.text() : '' }; } if (datos && (datos.data || datos.notification || datos.from)) return;
+  try { datos = e.data ? e.data.json() : {}; } catch (x) { datos = { body: e.data ? e.data.text() : '' }; } if (datos && datos.data) datos = datos.data; else if (datos && datos.notification) datos = datos.notification;
   e.waitUntil(self.registration.showNotification(datos.title || '🔔 Bonta PDV', {
     body: datos.body || 'Hay un movimiento nuevo en el PDV.',
     tag: datos.tag || 'bonta-push',
