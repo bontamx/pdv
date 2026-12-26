@@ -10,7 +10,7 @@
      el push verdadero con la app cerrada requiere un servidor push (VAPID/FCM),
      para lo que ya queda el manejador 'push' de abajo.
    Las llamadas a la API (POST a otro origen) nunca pasan por la caché. */
-var CACHE = 'bonta-pdv-v7-push-cerrada';
+var CACHE = 'bonta-pdv-v8-push-v4';
 var SHELL = [
   './',
   './index.html',
@@ -87,19 +87,11 @@ self.addEventListener('notificationclick', function (e) {
   );
 });
 
-/* Push verdadero (cuando exista servidor push con VAPID/FCM): el servidor
-   manda {title, body, tag, url} y aquí se muestra igual que los avisos locales. */
-self.addEventListener('push', function (e) {
-  var datos = {};
-  try { datos = e.data ? e.data.json() : {}; } catch (x) { datos = { body: e.data ? e.data.text() : '' }; } if (datos && datos.data) datos = datos.data; else if (datos && datos.notification) datos = datos.notification;
-  e.waitUntil(self.registration.showNotification(datos.title || '🔔 Bonta PDV', {
-    body: datos.body || 'Hay un movimiento nuevo en el PDV.',
-    tag: datos.tag || 'bonta-push',
-    icon: ICONO,
-    badge: ICONO,
-    data: { url: datos.url || 'pedidos.html' }
-  }));
-});
+/* Push FCM v4: SIN listener 'push' propio. Unico manejador:
+   firebase.messaging().onBackgroundMessage al final de este archivo.
+   El payload v4 trae webpush.notification + data; si Chrome muestra la
+   notificacion web y tambien corre onBackgroundMessage, el mismo tag
+   hace que se reemplace en vez de duplicarse. */
 
 function dineroAviso(n) {
   return '$' + (Number(n) || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 });
@@ -153,10 +145,11 @@ self.addEventListener('periodicsync', function (e) {
 });
 
 
-/* Push FCM (app cerrada o en segundo plano). Mismo service worker y
-   alcance /pdv/: no rompe cache ni avisos locales. El servidor manda
-   mensaje solo-datos {title, body, folio, total, clave, tag, url} para
-   mostrarlo aqui una sola vez, sin duplicar con el listener push. */
+/* Push FCM (app cerrada o en segundo plano) — UNICO manejador push.
+   Mismo service worker y alcance /pdv/: no rompe cache ni avisos locales.
+   Payload v4: webpush.notification {title,body,icon,tag} + data
+   {title,body,icon,tag,folio,clave,url}. Aqui se lee data primero y
+   notification como respaldo, y se muestra con el mismo tag. */
 function marcarVistoPushFCM(d) {
   var ids = [d.idPedido, d.folio].filter(Boolean);
   var estados = ['Por cobrar', 'Por aceptar', 'Borrador', 'Revisar', 'Registrado', 'Pendiente'];
@@ -196,8 +189,8 @@ try {
       return self.registration.showNotification(titulo, {
         body: cuerpo,
         tag: d.tag || ('bonta-' + clave),
-        icon: ICONO,
-        badge: ICONO,
+        icon: d.icon || ICONO,
+        badge: d.badge || ICONO,
         vibrate: [200, 100, 200],
         requireInteraction: true,
         data: { url: d.url || './index.html' }
