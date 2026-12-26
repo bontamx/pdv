@@ -12,7 +12,7 @@
     appId: '1:413449760007:web:a9d9b62cdafa7327bb29a2'
   };
   var VAPID_KEY = 'BLXrLFi83m5iDUOiY8ARb1iaIy-Dunu8nvDq3YE8rKXpmiVGtkYLUuGI_XHiqfbkc3ykdJD_b353M2nf-jEmMhM';
-  var PUSH_API_URL = 'https://script.google.com/macros/s/AKfycbzWS0jmtlQAZ1E9D-Fl4OrEWv_kGplUrPTgdJdR4ECmf7cdponhebh6zRP8rUvhKknn/exec';
+  var PUSH_API_URL = 'https://script.google.com/macros/s/AKfycbzbEJe-kN-B_WdNdz2Wuz7QgJMkWUb5UB5jXNqWaMJtWHjaJTFxm5pmJknXlsMvB73z-w/exec';
   var messaging = null;
   var registrando = false;
   // La sesion del PDV se guarda como JSON {token, usuario:{nombre,correo}}.
