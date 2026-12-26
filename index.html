@@ -28,7 +28,7 @@
 <title>Bonta PDV</title><script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script><script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js"></script><script defer src="push-fcm.js?v=1"></script>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #fafafa; color: #222; font-size: 16px; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; background:#FFF8E1;color:#2A1E16; font-size: 16px; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   main { max-width: 440px; margin: 0 auto; padding: 22px 18px 40px; }
   h1 { text-align: center; font-size: 28px; margin: 18px 0 2px; }
   .sub { text-align: center; color: #666; margin-bottom: 20px; }
@@ -38,7 +38,16 @@
   .pw { position: relative; } .pw input { padding-right: 70px; }
   .ver { position: absolute; right: 6px; top: 6px; bottom: 6px; border: 0; background: #eee; border-radius: 7px; padding: 0 12px; font-size: 13px; width: auto; margin: 0; color: #222; }
   button { width: 100%; padding: 14px; border: 0; border-radius: 10px; cursor: pointer; font-size: 16px; font-weight: bold; margin-top: 18px; }
-  .principal { background: #222; color: #fff; } .secundario { background: #eee; color: #222; }
+  .principal{background:#7F5C0E;color:#FFF1C0}.secundario{background:#FFF1C0;color:#5A4A3C;border:2px solid #EFC86D}
+.logoBonta{width:64px;height:64px;border-radius:14px;background:#FFF1C0;object-fit:contain;display:block;margin:0 auto}
+.menuGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.menuBtn{border:2px solid #D4A43C;background:#fff;color:#2A1E16;text-decoration:none;border-radius:10px;padding:16px 8px;text-align:center;font-weight:700;font-size:15px;min-height:86px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.menuBtn .ic{font-size:26px}.menuBtn img.ic{width:64px;height:64px;object-fit:contain;margin:0 auto}.menuBtn.big img.ic{width:52px;height:52px;margin:0}.masOpciones .menuBtn img.ic{width:40px;height:40px;margin:0}.menuBtn.big{grid-column:1/-1;background:#7F5C0E;color:#FFF1C0;border-color:#7F5C0E;min-height:64px;font-size:18px;flex-direction:row;align-items:center}
+#bProbarNotif{display:flex;align-items:center;justify-content:center;gap:10px}#bProbarNotif img{width:36px;height:36px;object-fit:contain}
+.masOpciones{margin-top:14px;border:2px solid #EFC86D;border-radius:10px;background:#fff;overflow:hidden}
+.masOpciones summary{padding:15px 16px;font-weight:800;color:#7F5C0E;background:#FFF1C0;cursor:pointer;list-style:none}
+.masOpciones .menuBtn{border:0;border-bottom:1px solid #eadfae;border-radius:0;min-height:0;flex-direction:row;justify-content:flex-start;text-align:left;padding:14px 16px}
+#diagEstado{white-space:pre-wrap;text-align:left}
   .enlace { background: none; color: #1976d2; font-weight: normal; font-size: 14px; margin-top: 12px; padding: 8px; }
   button:disabled { opacity: .55; cursor: default; }
   .aviso { display: none; margin-top: 14px; padding: 11px; border-radius: 8px; font-size: 14px; line-height: 1.45; }
@@ -74,7 +83,7 @@
 </head>
 <body>
 <main>
-  <h1>🍝 Bonta</h1>
+  <img class="logoBonta" src="https://bontamx.github.io/bonta.mx/icon-192.png" alt="Bonta"><h1>BONTA PDV</h1>
   <div class="sub" id="subtitulo">Punto de venta</div>
 
   <!-- Entrar -->
@@ -134,6 +143,8 @@
     </details>
 <button class="secundario" id="bNotificaciones">🔔 Activar notificaciones</button>
 <div class="reglas" id="nEstado" style="text-align:center"></div>
+<button class="secundario" id="bProbarNotif"><img src="iconos/probar-notificacion.png" alt="">Probar notificación</button>
+<div class="reglas" id="diagEstado"></div>
 <button class="secundario" id="bCambiarMia">Cambiar mi contraseña</button>
     <button class="principal" id="bSalir">Cerrar sesión</button>
   </section>
@@ -202,7 +213,7 @@ function api(accion, datos, token) {
     })
     .then(function (txt) {
       var j; try { j = JSON.parse(txt); } catch (x) { throw new Error('El servidor respondió algo inesperado. Revisa que la implementación tenga la última versión del código (Seguridad25.gs) y que la dirección sea la correcta.'); }
-      if (j && j.ok) return j;
+      if (j && j.ok) { var nt=j.token||(j.datos&&j.datos.token); if(nt&&estado.token&&nt!==estado.token){estado.token=nt;guardarSesion();} return j; }
       var e = new Error((j && j.error) || 'No se pudo completar la acción.'); e.codigo = j && j.codigo; throw e;
     });
 }
@@ -231,25 +242,31 @@ function irAInicio() { try { history.replaceState({ bontaPanel: true }, '', loca
     a.textContent = m; b.textContent = estado.permisos[m]; tr.appendChild(a); tr.appendChild(b); t.appendChild(tr);
   });
   var m = $('iMenu'); m.innerHTML = '';
+  var grid=document.createElement('div'); grid.className='menuGrid'; m.appendChild(grid);
+  var mas=document.createElement('details'); mas.className='masOpciones';
+  var sum=document.createElement('summary'); sum.textContent='MÁS OPCIONES ▾'; mas.appendChild(sum); m.appendChild(mas);
+  var diarios={'venta.html':1,'pedidos.html':1,'#almacen':1,'clientes.html':1,'cocina.html':1};
   /* [página, texto, módulo, nivel para EJECUTAR, color, nivel para VER el botón]
      Visibilidad (2026-12-17): con nivel 1 en el módulo se ven todos los botones,
      pero ejecutar sigue exigiendo el nivel de siempre; el servidor también lo revisa. */
-  [['venta.html', '🧾 Nueva venta', 'Ventas', 2, '#1976d2', 2], ['pedidos.html', '📋 Pedidos por entregar', 'Pedidos', 1, '#2e7d32', 1], ['clientes.html', '📇 Listado de clientes', 'Clientes', 0, '#00695c', 1], ['cancelar.html', '❌ Cancelar pedido o producto', 'Cancelaciones', 3, '#b00020', 1], ['conteo.html', '📦 Conteo físico', 'Inventario', 2, '#6a1b9a', 1], ['conteo.html?modo=ajuste', '🛠️ Ajuste de inventario', 'Inventario', 4, '#b26a00', 1], ['#almacen', '📦 Almacén PDV', 'Inventario', 1, '#7F5C0E', 1], ['marketing.html', '📣 Marketing', 'Marketing', 1, '#c2185b', 1], ['cocina.html', '🏭 Almacén cocina', 'Almacén cocina', 2, '#00695c', 1], ['usuarios.html', '👥 Usuarios y permisos', 'Usuarios y permisos', 4, '#555555', 1]].forEach(function (x) {
+  [['venta.html', 'Nueva venta', 'Ventas', 2, '#1976d2', 2, 'nueva-venta'], ['pedidos.html', 'Pedidos por entregar', 'Pedidos', 1, '#2e7d32', 1, 'pedidos'], ['clientes.html', 'Listado de clientes', 'Clientes', 0, '#00695c', 1, 'clientes'], ['cancelar.html', 'Cancelar pedido o producto', 'Cancelaciones', 3, '#b00020', 1, 'cancelaciones'], ['conteo.html', 'Conteo físico', 'Inventario', 2, '#6a1b9a', 1, 'inventario'], ['conteo.html?modo=ajuste', 'Ajuste de inventario', 'Inventario', 4, '#b26a00', 1, 'inventario'], ['#almacen', 'Almacén PDV', 'Inventario', 1, '#7F5C0E', 1, 'existencias'], ['marketing.html', 'Marketing', 'Marketing', 1, '#c2185b', 1, 'marketing'], ['cocina.html', 'Almacén cocina', 'Almacén cocina', 2, '#00695c', 1, 'almacen-cocina'], ['usuarios.html', 'Usuarios y permisos', 'Usuarios y permisos', 4, '#555555', 1, 'usuarios']].forEach(function (x) {
     var nivel = estado.permisos[x[2]] || 0;
     if (nivel < x[5]) return;
     var puedeEjecutar = nivel >= x[3];
     var a = document.createElement('a'); a.href = puedeEjecutar ? x[0] : '#';
-    a.textContent = x[1] + (puedeEjecutar ? '' : ' (solo ver)');
-    a.style.cssText = 'display:block;background:' + x[4] + ';color:#fff;text-decoration:none;border-radius:12px;padding:18px 14px;margin-top:12px;font-size:18px;font-weight:bold;text-align:center' + (puedeEjecutar ? '' : ';opacity:.72');
+    a.innerHTML='<img class="ic" alt=""><span></span>';
+    a.children[0].src='iconos/'+x[6]+'.png'; a.children[1].textContent=x[1]+(puedeEjecutar?'':' (solo ver)');
+    a.className='menuBtn'+(x[0]==='venta.html'?' big':'');
+    if(!puedeEjecutar)a.style.opacity='.72';
     if (x[0] === '#almacen') a.addEventListener('click', function (e) { e.preventDefault(); irAAlmacen(); });
     else if (!puedeEjecutar) a.addEventListener('click', function (e) {
       e.preventDefault();
       aviso('Solo lectura: tu rol puede ver este botón, pero no ejecutar «' + x[1].replace(/^\S+\s/, '') + '». Se necesita nivel ' + x[3] + ' en ' + x[2] + ' y tu rol tiene nivel ' + nivel + '.', 'info');
       window.scrollTo(0, document.body.scrollHeight);
     });
-    m.appendChild(a);
+    (diarios[x[0]]?grid:mas).appendChild(a);
   });
-  if (!m.children.length) { m.innerHTML = '<div class="aviso info" style="display:block">Tu rol todavía no tiene pantallas asignadas. Pide acceso a la administración.</div>'; }
+  if (!grid.children.length && mas.children.length<2) { m.innerHTML = '<div class="aviso info" style="display:block">Tu rol todavía no tiene pantallas asignadas. Pide acceso a la administración.</div>'; }
   mostrar('pInicio');
 }
 
@@ -565,6 +582,21 @@ window.addEventListener('bonta:visible', function () { if (visible()) cargar(tru
 window.addEventListener('online', function () { if (visible()) cargar(true); });
   if (visible()) cargar(false);
 })();
+
+$('bProbarNotif').addEventListener('click', function(){
+  var out=$('diagEstado'); var lineas=[];
+  lineas.push('Permiso: '+(('Notification' in window)?Notification.permission:'sin soporte'));
+  lineas.push('Service worker: '+(('serviceWorker' in navigator)?'soportado':'sin soporte'));
+  out.textContent=lineas.join('\n');
+  if(!('serviceWorker' in navigator)||!('Notification' in window))return;
+  navigator.serviceWorker.ready.then(function(reg){
+    lineas.push('SW activo: '+(reg.active?reg.active.state+' '+reg.scope:'ninguno'));
+    lineas.push('SW esperando: '+(reg.waiting?'sí':'no')+' · instalando: '+(reg.installing?'sí':'no'));
+    out.textContent=lineas.join('\n');
+    return reg.showNotification('Bonta PDV · prueba',{body:'Notificación local de diagnóstico',tag:'bonta-diag',icon:'https://bontamx.github.io/bonta.mx/icon-192.png'});
+  }).then(function(){lineas.push('showNotification: OK, debió verse');out.textContent=lineas.join('\n');})
+  .catch(function(e){lineas.push('Error: '+(e&&e.message||e));out.textContent=lineas.join('\n');});
+});
 </script>
 </body>
 </html>
